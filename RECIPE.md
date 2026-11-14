@@ -44,7 +44,7 @@ The layout sets no theme, so it follows yours.
 - **The terminal block needs a terminal from this machine.** Start the player first, then put the printed address in the `youtube` block:
   - macOS and Linux: `hc run --json --bg --keep --no-parent --no-notify --outlive-parent --name youtube --cwd ~ -- python3 -B ~/.config/herdr-app/mods/yt-controls/player.py`
   - Windows: the same with `python` and the Windows path to `mods\yt-controls\player.py` under Herdr's home.
-- **Herdr removes a terminal block from the layout when its terminal ends.** After killing or restarting the player, add the `youtube` block back with the new address.
+- **Herdr removes a terminal block from the layout when its terminal ends.** After killing or restarting the player, add the `youtube` block back with the new address. A Herdr restart doesn't end it: `--keep` leaves a bare shell in its place, and the snippet in the README's "Restart the player automatically" section relaunches the player from that shell.
 - **Keep one frame file name.** Herdr keeps every image it has shown under a new name, or with new content under a new path, for as long as it runs, about 1.2 MB per frame. Rewriting one file in place doesn't grow memory. The cost is that Herdr's file watcher shows about 8 fps.
 - **Don't use mpv's Kitty output in a Herdr terminal.** Herdr never frees Kitty images, so memory grows about 45 MB a second.
 - **Run Python with `-B`.** Every file change under a mod's folder reloads that mod, and that includes a new `__pycache__` folder.
