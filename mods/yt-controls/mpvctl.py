@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Talk to the YouTube player's mpv over its IPC socket (a named pipe on Windows).
 
-  mpvctl.py state        print {"title", "pause", "time", "duration", "volume", "mute"} or {}
+  mpvctl.py state        print {"title", "pause", "time", "duration", "volume", "mute", "vo"} or {}
   mpvctl.py toggle       pause or resume
   mpvctl.py seek <sec>   jump to an absolute position
   mpvctl.py volume <n>   set the volume, 0 to 100
@@ -59,9 +59,9 @@ def main():
                 pass
             print("{}")
             return
-        keys = ["media-title", "pause", "time-pos", "duration", "volume", "mute"]
+        keys = ["media-title", "pause", "time-pos", "duration", "volume", "mute", "current-vo"]
         values = ask(*(["get_property", k] for k in keys))
-        names = ["title", "pause", "time", "duration", "volume", "mute"]
+        names = ["title", "pause", "time", "duration", "volume", "mute", "vo"]
         print(json.dumps(dict(zip(names, values))))
     except (OSError, ValueError):
         print("{}")

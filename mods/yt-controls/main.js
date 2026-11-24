@@ -1,9 +1,11 @@
 // Play/pause, stop, a draggable seek bar and volume for the sidebar YouTube player.
 // Talks to its mpv through mpvctl.py, which uses mpv's IPC socket (a named pipe on Windows).
+// It also runs the yt-screen stack above it: the search terminal, or the video
+// while mpv draws frames for it, always 16:9 of the sidebar's width.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, appHome, theme, shared, setShared, window } from "herdr";
+import { exec, appHome, theme, shared, setShared, window, run, layout, settings } from "herdr";
 
 const CTL = () => `${appHome()}/mods/yt-controls/mpvctl.py`;
 // Windows installs Python as python; its python3 is a Microsoft Store stub.
@@ -16,6 +18,18 @@ function clock(sec) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
+const SCREEN = "yt-screen";
+
+function findNode(node, id) {
+  if (!node || typeof node !== "object") return null;
+  if (node.id === id) return node;
+  for (const c of node.children ?? []) {
+    const hit = findNode(c, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 function fraction(e) {
   if (!e.bounds || !e.local_position) return null;
   return Math.min(1, Math.max(0, e.local_position.x / e.bounds.width));
@@ -26,7 +40,29 @@ export default class YtControls extends View {
     this.state = {};
     // The bar being held ("seek" or "volume") and where, 0..1.
     this.drag = null;
+    // The yt-screen child last selected, and the sidebar width in logical px.
+    this.shown = null;
+    this.width = null;
     cx.timer.every(500, (cx) => this.call(cx, ["state"]));
+  }
+
+  // Show the video only while mpv writes frames for it (vo "image"); the
+  // window, tct and audio-only modes keep the terminal in view.
+  showScreen() {
+    const want = this.state.duration != null && this.state.vo === "image" ? "yt-video" : "youtube";
+    if (want === this.shown) return;
+    this.shown = want;
+    run("layout.select", { stack: SCREEN, child: want });
+  }
+
+  // Keep yt-screen at 16:9 of the sidebar width, undoing any drag of its border.
+  fitScreen() {
+    if (!this.width) return;
+    const zoom = Number(settings().zoom) || 1;
+    const px = Math.round((this.width / zoom) * 9 / 16);
+    const now = findNode(layout(), SCREEN)?.size?.px;
+    if (now != null && Math.abs(now - px) < 1) return;
+    run("layout.resize", { id: SCREEN, px });
   }
 
   call(cx, args) {
@@ -40,6 +76,8 @@ export default class YtControls extends View {
       // yt-video reads this to choose between the picture and its hint.
       const playing = this.state.duration != null;
       if (shared("yt.playing") !== playing) setShared("yt.playing", playing);
+      this.showScreen();
+      this.fitScreen();
       cx.notify();
     });
   }
@@ -92,6 +130,11 @@ export default class YtControls extends View {
     const vol = this.drag?.bar === "volume" ? Math.round(this.drag.at * 100) : Math.round(volume ?? 0);
 
     return v_flex().id("yt-controls").size_full().px(12).py(6).gap(5).bg(t.chrome)
+      .on_size_change((size) => {
+        if (size.width === this.width) return;
+        this.width = size.width;
+        this.fitScreen();
+      })
       .on_mouse_down_out((_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
       .child(div().truncate().text_size(11.5).text_color(live ? t.muted : t.dim)
         .child(live ? (title ?? "") : "Nothing playing"))

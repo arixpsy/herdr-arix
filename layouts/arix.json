@@ -48,25 +48,28 @@
               "min": 90
             },
             {
-              "id": "yt-video",
-              "type": "block",
-              "content": {
-                "mod": "yt-video"
-              },
+              "id": "yt-screen",
+              "type": "stack",
               "size": {
-                "px": 152
-              }
-            },
-            {
-              "id": "youtube",
-              "type": "block",
-              "content": {
-                "terminal": "t25"
+                "px": 151
               },
-              "size": {
-                "px": 220
-              },
-              "min": 160
+              "active": "youtube",
+              "children": [
+                {
+                  "id": "youtube",
+                  "type": "block",
+                  "content": {
+                    "terminal": "t25"
+                  }
+                },
+                {
+                  "id": "yt-video",
+                  "type": "block",
+                  "content": {
+                    "mod": "yt-video"
+                  }
+                }
+              ]
             },
             {
               "id": "yt-controls",

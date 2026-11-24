@@ -21,6 +21,10 @@ FRAMES = os.path.join(os.path.expanduser("~"), ".cache", "ytplayer", "frames")
 LOG = os.path.join(tempfile.gettempdir(), "ytplayer.log")
 MODES = ["sidebar", "window", "tct", "null"]
 HEIGHT = {"sidebar": 720, "window": 1080}
+# Sidebar frames are always 640x360: scaled to fit, then padded with black, so
+# the 16:9 screen block never stretches a vertical or 4:3 video.
+SIDEBAR_VF = ("lavfi=[fps=12,scale=640:360:force_original_aspect_ratio=decrease,"
+              "pad=640:360:(ow-iw)/2:(oh-ih)/2:black]")
 
 # YouTube answers 403 on the direct streams of some videos and drops the HLS
 # streams of others, so try direct first and fall back to HLS.
@@ -74,7 +78,7 @@ def mpv(mode, fmt, url):
         for n in os.listdir(FRAMES):
             os.unlink(os.path.join(FRAMES, n))
         args += ["--vo=image", "--vo-image-format=jpg", "--vo-image-jpeg-quality=85",
-                 "--vo-image-outdir=" + FRAMES, "--vf=fps=12,scale=540:-2", "--really-quiet"]
+                 "--vo-image-outdir=" + FRAMES, "--vf=" + SIDEBAR_VF, "--really-quiet"]
     elif mode == "window":
         args += ["--ontop", "--no-border", "--geometry=480x270-24-24", "--autofit=480x270",
                  "--force-window=immediate", "--really-quiet"]
