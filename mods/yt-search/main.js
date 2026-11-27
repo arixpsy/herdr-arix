@@ -1,11 +1,12 @@
 // The sidebar YouTube player's search: a query box, then results with
 // thumbnails; clicking one plays it. search.py and play.py in yt-controls do
-// the work. yt-controls swaps this block for the video while mpv draws frames
-// for the sidebar, and back when it stops; this copy stays alive in between.
+// the work. In sidebar mode play.py starts mpv in a terminal, which this mod
+// puts in the yt-screen stack as the yt-video block. Herdr drops that block
+// when the terminal ends; this copy stays alive in between.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, appHome, home, theme, window, shared, readTextFile } from "herdr";
+import { exec, appHome, home, theme, window, shared, readTextFile, layout, run } from "herdr";
 
 const PY = (name) => `${appHome()}/mods/yt-controls/${name}`;
 // Windows installs Python as python; its python3 is a Microsoft Store stub.
@@ -13,6 +14,18 @@ const PYTHON = () => (window().platform === "windows" ? "python" : "python3");
 const MODES = ["sidebar", "window", "audio"];
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const URL = /^https?:\/\//i;
+
+// Put terminal `address` in the yt-screen stack as its yt-video child and show it.
+function showTerminal(address) {
+  const tree = JSON.parse(JSON.stringify(layout()));
+  const find = (n) => n.id === "yt-screen" ? n : (n.children ?? []).map(find).find(Boolean);
+  const stack = find(tree);
+  if (!stack) return;
+  stack.children = stack.children.filter((c) => c.id !== "yt-video")
+    .concat({ id: "yt-video", type: "block", content: { terminal: address } });
+  stack.active = "yt-video";
+  run("layout.set", { layout: tree });
+}
 
 export default class YtSearch extends View {
   init(_props, cx) {
@@ -62,7 +75,9 @@ export default class YtSearch extends View {
     const url = item.url ?? `https://www.youtube.com/watch?v=${item.id}`;
     cx.spawn(async (cx) => {
       try {
-        await exec(PYTHON(), ["-B", PY("play.py"), url, this.mode], { timeout: 15000 });
+        const r = await exec(PYTHON(), ["-B", PY("play.py"), url, this.mode], { timeout: 15000 });
+        const { terminal } = JSON.parse(r.stdout || "{}");
+        if (terminal) showTerminal(terminal);
       } catch (e) {
         this.starting = null;
         this.message = `Couldn't start mpv: ${String(e?.message ?? e).slice(0, 160)}`;

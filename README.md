@@ -28,7 +28,7 @@ A Herdr layout with a YouTube player in the left sidebar and a restyled, square-
    cp -R herdr-arix/mods/* "$h/mods/"
    cp herdr-arix/layouts/arix.json "$h/layouts/"
    mkdir -p "$h/fonts" && cp herdr-arix/fonts/Michroma-Regular.ttf "$h/fonts/"
-   for m in yt-search yt-video yt-controls ayre-spaces ayre-agents ayre-workspace-chrome; do herdr-app check "$h/mods/$m"; done
+   for m in yt-search yt-controls ayre-spaces ayre-agents ayre-workspace-chrome; do herdr-app check "$h/mods/$m"; done
    herdr-app do layout.switch --name arix
    ```
 

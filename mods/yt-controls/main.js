@@ -46,10 +46,11 @@ export default class YtControls extends View {
     cx.timer.every(500, (cx) => this.call(cx, ["state"]));
   }
 
-  // Show the video only while mpv writes frames for it (vo "image"); the
-  // window, tct and audio-only modes keep the terminal in view.
+  // Show the video only while mpv draws into the yt-video terminal (vo "kitty");
+  // the window and audio modes keep the search in view.
   showScreen() {
-    const want = this.state.duration != null && this.state.vo === "image" ? "yt-video" : "yt-search";
+    const want = this.state.duration != null && this.state.vo === "kitty" && findNode(layout(), "yt-video")
+      ? "yt-video" : "yt-search";
     if (want === this.shown) return;
     this.shown = want;
     run("layout.select", { stack: SCREEN, child: want });
@@ -73,7 +74,7 @@ export default class YtControls extends View {
       } catch {
         this.state = {};
       }
-      // yt-video reads this to choose between the picture and its hint.
+      // yt-search reads this to clear its loading row.
       const playing = this.state.duration != null;
       if (shared("yt.playing") !== playing) setShared("yt.playing", playing);
       this.showScreen();
