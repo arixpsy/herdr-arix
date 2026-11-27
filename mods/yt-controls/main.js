@@ -1,6 +1,6 @@
 // Play/pause, stop, a draggable seek bar and volume for the sidebar YouTube player.
 // Talks to its mpv through mpvctl.py, which uses mpv's IPC socket (a named pipe on Windows).
-// It also runs the yt-screen stack above it: the search terminal, or the video
+// It also runs the yt-screen stack above it: the yt-search panel, or the video
 // while mpv draws frames for it, always 16:9 of the sidebar's width.
 
 import { View, div } from "gpui-kit";
@@ -49,7 +49,7 @@ export default class YtControls extends View {
   // Show the video only while mpv writes frames for it (vo "image"); the
   // window, tct and audio-only modes keep the terminal in view.
   showScreen() {
-    const want = this.state.duration != null && this.state.vo === "image" ? "yt-video" : "youtube";
+    const want = this.state.duration != null && this.state.vo === "image" ? "yt-video" : "yt-search";
     if (want === this.shown) return;
     this.shown = want;
     run("layout.select", { stack: SCREEN, child: want });
@@ -106,15 +106,15 @@ export default class YtControls extends View {
           cx.notify();
         })
         .on_mouse_up("left", (_e, cx) => this.commit(cx)))
-      .child(div().relative().w_full().h(4).rounded(2).bg(t.border)
-        .child(div().absolute().left(0).top(0).h(4).rounded(2).bg(enabled ? t.accent : t.dim).w(`${at * 100}%`)
-          .child(div().absolute().top(-4).right(-6).size(12).rounded(6).bg(enabled ? t.accent : t.dim))));
+      .child(div().relative().w_full().h(2).bg(t.border)
+        .child(div().absolute().left(0).top(0).h(2).bg(enabled ? t.accent : t.dim).w(`${at * 100}%`)
+          .child(div().absolute().top(-4).right(-1).w(2).h(10).bg(enabled ? t.foreground : t.dim))));
   }
 
   button(t, id, label, enabled, args) {
-    return div().id(id).flex_none().w(28).h(22).rounded(5)
+    return div().id(id).flex_none().w(28).h(22)
       .flex().items_center().justify_center().text_size(12)
-      .bg(t.raised).text_color(enabled ? t.foreground : t.dim)
+      .border_1().border_color(t.input).text_color(enabled ? t.foreground : t.dim)
       .when(enabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => this.call(cx, args)))
       .child(label);
@@ -129,7 +129,7 @@ export default class YtControls extends View {
     const shown = this.drag?.bar === "seek" && duration ? this.drag.at * duration : time;
     const vol = this.drag?.bar === "volume" ? Math.round(this.drag.at * 100) : Math.round(volume ?? 0);
 
-    return v_flex().id("yt-controls").size_full().px(12).py(6).gap(5).bg(t.chrome)
+    return v_flex().id("yt-controls").size_full().px(12).py(6).gap(5).border_t(1).border_color(t.border)
       .on_size_change((size) => {
         if (size.width === this.width) return;
         this.width = size.width;
@@ -137,16 +137,17 @@ export default class YtControls extends View {
       })
       .on_mouse_down_out((_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
       .child(div().truncate().text_size(11.5).text_color(live ? t.muted : t.dim)
-        .child(live ? (title ?? "") : "Nothing playing"))
+        .when(!live, (el) => el.font_family("Michroma").text_size(9.5))
+        .child(live ? (title ?? "") : "NOTHING PLAYING"))
       .child(h_flex().gap(8).items_center()
         .child(this.button(t, "yt-toggle", pause === false ? "❚❚" : "▶", live, ["toggle"]))
         .child(this.button(t, "yt-stop", "■", live, ["stop"]))
         .child(this.bar(t, "seek", seekAt, live).flex_1())
-        .child(div().flex_none().text_size(11).text_color(t.dim)
+        .child(div().flex_none().font_family("JetBrains Mono").text_size(10).text_color(t.dim)
           .child(`${clock(shown)} / ${clock(duration)}`)))
       .child(h_flex().gap(8).items_center()
         .child(this.button(t, "yt-mute", mute ? "🔇" : "🔊", connected, ["mute"]))
         .child(this.bar(t, "volume", vol / 100, connected).flex_1())
-        .child(div().flex_none().w(28).text_size(11).text_color(t.dim).child(connected ? `${vol}%` : "")));
+        .child(div().flex_none().w(28).font_family("JetBrains Mono").text_size(10).text_color(t.dim).child(connected ? `${vol}%` : "")));
   }
 }
