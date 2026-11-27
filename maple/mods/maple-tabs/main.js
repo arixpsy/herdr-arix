@@ -3,7 +3,8 @@ import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
 // Maple: tab labels in the sidebar's pixel font (mods/maple-chrome/fonts). The maple
 // layout has no Files/Changes panel, so their buttons are gone.
-const TEXT = "Galmuri11 Spaced";
+// Windows can't use Galmuri; see TEXT in maple-chrome/maple.js.
+const TEXT = window()?.platform === "windows" ? "DotGothic16" : "Galmuri11 Spaced";
 
 function find(node, id) {
   if (node?.id === id) return node;

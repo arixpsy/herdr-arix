@@ -5,6 +5,7 @@
 
 import { div, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+import { window as herdrWindow } from "herdr";
 
 export const M = {
   frame: "#9fb2d2",     // window frame, periwinkle
@@ -35,7 +36,8 @@ export const M = {
 
 export const PIXEL = "Silkscreen";
 // Body text: Galmuri11 with one extra pixel between letters (space-font.py made it).
-export const TEXT = "Galmuri11 Spaced";
+// Herdr's renderer on Windows can't use Galmuri (it falls back to the UI font), so Windows gets DotGothic16.
+export const TEXT = herdrWindow()?.platform === "windows" ? "DotGothic16" : "Galmuri11 Spaced";
 
 const RECT = () => PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
 

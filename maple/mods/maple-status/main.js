@@ -2,7 +2,8 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, keys } from "herdr";
 // Maple: the sidebar's spaced pixel font (mods/maple-chrome/fonts).
-const TEXT = "Galmuri11 Spaced";
+// Windows can't use Galmuri; see TEXT in maple-chrome/maple.js.
+const TEXT = window()?.platform === "windows" ? "DotGothic16" : "Galmuri11 Spaced";
 
 export default class WorkspaceStatus extends View {
   // The palette key as actually bound, not a hardcoded one; without a

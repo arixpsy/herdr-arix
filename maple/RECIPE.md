@@ -69,6 +69,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 **Fonts** (SIL Open Font License, licenses next to them):
 - Silkscreen Regular and Bold.
 - Galmuri11 Spaced: Galmuri11 with one extra pixel (100 units) after every glyph, made by `space-font.py`, because Herdr's UI kit has no letter spacing.
+- DotGothic16 Regular: the body font on Windows instead of Galmuri11 Spaced (see Watch out).
 
 ## Watch out
 
@@ -80,12 +81,12 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - **Narrow sidebar.** The sidebar mods decide "narrow" by the `sidebar` node's width (under 160px), not by a flag.
 - **YouTube player.** It needs `yt-dlp` and `mpv` on PATH. mpv draws Kitty graphics into the `yt-video` terminal. When that terminal ends, Herdr drops the `yt-video` block and the search shows again.
 - **Clone metadata.** The `cloned_from` entries in the mods' `mod.json` name the author's own earlier copies (`ayre-*`). They are only metadata.
-- **Windows.** Untested.
+- **Windows.** Herdr's renderer on Windows can't use Galmuri11 Spaced: it falls back to the UI font (Arial) whether the font loads from the mod folder or is installed in Windows, and renaming the family or cutting the file down doesn't help. `TEXT` in `maple.js` (and in `maple-tabs` and `maple-status`) is therefore DotGothic16 when `window().platform` is `windows`. DotGothic16 has no bold, so Herdr draws the bold agent names with a synthesized bold.
 
 ## Done when
 
 - `herdr-app check` passes for each of the seven `maple-*` mods, and `herdr-app status` shows `"errors": []` after `layout.switch {name: "maple"}`.
-- The panel titles show in Silkscreen and the names in Galmuri11 Spaced, with visible space between letters.
+- The panel titles show in Silkscreen and the names in Galmuri11 Spaced, with visible space between letters (DotGothic16 on Windows).
 - A working agent's pet walks and an idle one sleeps. A blocked agent shows its blocked animation and NEEDS YOU in red. Several agents show different pets.
 - Resizing the sidebar below 160px turns spaces into letter blocks and agents into pet slots, and hides the YouTube panel. Widening it brings everything back.
 - Searching "lofi" lists results with thumbnails, and clicking one plays it in the sidebar. The EXP gauge then advances and dragging it seeks.
