@@ -1,0 +1,166 @@
+// The sidebar YouTube player's search: a query box, then results with
+// thumbnails; clicking one plays it. search.py and play.py in maple-yt-controls do
+// the work. In sidebar mode play.py starts mpv in a terminal, which this mod
+// puts in the yt-screen stack as the yt-video block. Herdr drops that block
+// when the terminal ends; this copy stays alive in between.
+
+import { View, div, image } from "gpui-kit";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { exec, appHome, home, theme, window, shared, readTextFile, layout, run } from "herdr";
+import { M, PIXEL, TEXT, titleBar, gradient, scrollState, scrollArea } from "./maple.js";
+
+const PY = (name) => `${appHome()}/mods/maple-yt-controls/${name}`;
+// Windows installs Python as python; its python3 is a Microsoft Store stub.
+const PYTHON = () => (window().platform === "windows" ? "python" : "python3");
+const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const URL = /^https?:\/\//i;
+
+// Put terminal `address` in the yt-screen stack as its yt-video child and show it.
+function showTerminal(address) {
+  const tree = JSON.parse(JSON.stringify(layout()));
+  const find = (n) => n.id === "yt-screen" ? n : (n.children ?? []).map(find).find(Boolean);
+  const stack = find(tree);
+  if (!stack) return;
+  stack.children = stack.children.filter((c) => c.id !== "yt-video")
+    .concat({ id: "yt-video", type: "block", content: { terminal: address } });
+  stack.active = "yt-video";
+  run("layout.set", { layout: tree });
+}
+
+export default class YtSearch extends View {
+  init(_props, cx) {
+    this.list = scrollState();
+    this.input = InputState.new({ placeholder: "Search YouTube or paste a URL" });
+    this.input.on("submit", (_e, cx) => this.submit(cx));
+    this.focused = false;
+    this.input.on("focus", (_e, cx) => { this.focused = true; cx.notify(); });
+    this.input.on("blur", (_e, cx) => { this.focused = false; cx.notify(); });
+    this.results = [];
+    this.searching = false;
+    this.message = null;
+    // The video being started, until mpv reports it or play.py reports an error.
+    this.starting = null;
+    cx.timer.every(1000, (cx) => this.watchStart(cx));
+  }
+
+  submit(cx) {
+    const q = this.input.value().trim();
+    if (!q) return;
+    if (URL.test(q)) return this.play(cx, { id: q, url: q, title: q });
+    this.searching = true;
+    this.message = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec(PYTHON(), ["-B", PY("search.py"), q], { timeout: 60000 });
+        const data = JSON.parse(r.stdout || "{}");
+        if (Array.isArray(data)) {
+          this.results = data;
+        } else {
+          this.results = [];
+          this.message = data.error ?? "No results";
+        }
+      } catch (e) {
+        this.message = `Search failed: ${String(e?.message ?? e).slice(0, 160)}`;
+      }
+      this.searching = false;
+      cx.notify();
+    });
+  }
+
+  play(cx, item) {
+    this.starting = { id: item.id, since: Date.now() };
+    this.message = null;
+    cx.notify();
+    const url = item.url ?? `https://www.youtube.com/watch?v=${item.id}`;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec(PYTHON(), ["-B", PY("play.py"), url, "sidebar"], { timeout: 15000 });
+        const { terminal } = JSON.parse(r.stdout || "{}");
+        if (terminal) showTerminal(terminal);
+      } catch (e) {
+        this.starting = null;
+        this.message = `Couldn't start mpv: ${String(e?.message ?? e).slice(0, 160)}`;
+        cx.notify();
+      }
+    });
+  }
+
+  // Clear "starting" once mpv plays, or show play.py's error if every stream failed.
+  watchStart(cx) {
+    if (!this.starting) return;
+    if (shared("yt.playing") && Date.now() - this.starting.since > 1500) {
+      this.starting = null;
+      cx.notify();
+      return;
+    }
+    cx.spawn(async (cx) => {
+      try {
+        const text = await readTextFile(`${home()}/.cache/ytplayer/error.txt`);
+        if (text && this.starting) {
+          this.starting = null;
+          this.message = text.trim().split("\n").pop();
+          cx.notify();
+        }
+      } catch { /* no error file: still loading */ }
+    });
+  }
+
+  // A result: the thumbnail in an inventory slot, then title and channel.
+  row(t, r) {
+    const loading = this.starting?.id === r.id;
+    const meta = [r.channel, r.duration || "LIVE"].filter(Boolean).join(" · ");
+    return h_flex().id(`yt-r-${r.id}`).relative().flex_none().h(48).px(6).gap(8).items_center()
+      .border_b(1).border_color(M.grid)
+      .cursor_pointer().hover((s) => s.bg("#f9f7ee"))
+      .when(loading, (el) => el.bg(t.selected).child(div().absolute().left(0).top(0).bottom(0).w(3).bg(M.pink)))
+      .on_click((_e, cx) => this.play(cx, r))
+      .child(div().flex_none().w(62).h(38).p(2).bg(M.field).border_1().border_color(M.grid).rounded(2)
+        .child(div().size_full().bg("#000000").when(Boolean(r.thumb), (el) => el.child(image(r.thumb).size_full()))))
+      .child(v_flex().flex_1().min_w(0).gap(3)
+        .child(div().truncate().font_family(TEXT).text_size(12).text_color(M.ink).child(r.title))
+        .child(loading
+          ? h_flex().gap(6).items_center()
+            .child(div().relative().w(40).h(7).bg(M.gaugeBack).border_1().border_color("#000000").overflow_hidden()
+              .child(div().absolute().left(0).top(0).bottom(0).w(4).overflow_hidden().child(gradient(M.exp[0], M.exp[1], 90))
+                .loop("width", { from: 2, to: 38, period: 1200 })))
+            .child(div().font_family(PIXEL).text_size(8).text_color(M.pink).child("LOADING"))
+          : div().truncate().font_family(TEXT).text_size(12).text_color(M.inkDim).child(meta)));
+  }
+
+  body(t) {
+    const center = (child) => v_flex().flex_1().items_center().justify_center().px(14).child(child);
+    if (this.searching) {
+      return center(h_flex().gap(8).items_center()
+        .child(div().text_size(12).text_color(M.pink).frames(SPIN, 90))
+        .child(div().font_family(PIXEL).text_size(9).text_color(M.inkDim).child("SEARCHING...")));
+    }
+    if (!this.results.length) {
+      return center(div().text_center().font_family(TEXT).text_size(12).text_color(this.message ? M.red : M.inkDim)
+        .child(this.message ?? "Type a search and press Enter"));
+    }
+    const rows = [
+      ...(this.message ? [div().px(8).py(4).text_size(11).text_color(M.red).child(this.message)] : []),
+      ...this.results.map((r) => this.row(t, r)),
+    ];
+    return v_flex().flex_1().min_h(0).pr(2).pb(2).child(scrollArea("yt-results", this.list, rows.length, v_flex().children(rows)));
+  }
+
+  render() {
+    const t = theme();
+    return v_flex().id("yt-search").size_full().min_h(0).text_color(M.ink)
+      .child(titleBar("YOUTUBE"))
+      .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2)
+        .child(h_flex().flex_none().h(30).mx(4).mt(4).mb(2).pl(6).pr(4).gap(6).items_center()
+          .bg(M.white).border_1().border_color(this.focused ? M.btnEdge : M.titleLine).rounded(3)
+          .child(div().flex_1().min_w(0).child(Input.new(this.input).w_full().h(24).px(2).font_family(TEXT).text_size(12).text_color(M.ink)))
+          // The v83 Item Search window's SEARCH button: normal, mouseOver, pressed.
+          .child(div().id("yt-go").flex_none().w(38).h(17).cursor_pointer()
+            .on_hover((on, cx) => { this.btn = on ? "mouseOver" : "normal"; cx.notify(); })
+            .on_mouse_down("left", (_e, cx) => { this.btn = "pressed"; cx.notify(); })
+            .on_mouse_up("left", (_e, cx) => { this.btn = "mouseOver"; cx.notify(); })
+            .on_click((_e, cx) => this.submit(cx))
+            .child(image(`mods/maple-yt-search/search-${this.btn ?? "normal"}.png`).w(38).h(17))))
+        .child(this.body(t)));
+  }
+}

@@ -1,0 +1,91 @@
+# Maple
+
+A skin of the Arix layout in the style of MapleStory before the Big Bang update (game version 83, 2009). The sidebar's panels are drawn like the game's Character Stat and Item Inventory windows: a periwinkle frame, a white title box with pixel capitals and a cream body. Each agent is a tile with an animated pet (Kino, an orange mushroom) whose animation shows the agent's status. The YouTube player's controls look like the game's status bar, with an EXP gauge for seeking and an MP gauge for volume.
+
+## What you see
+
+Left to right: a 380px sidebar, then the work area.
+
+**Sidebar**, a vertical gradient from `#a9bbd9` to `#8ea2c6`. Top to bottom:
+
+1. **Header**, 46px. A blue band (`#9fb2d2` to `#7f93b8`) with a white 1px line on top and a `#557799` line at the bottom. It holds a 22px white tile with the red maple leaf from the game's login logo, "HERDR" in Silkscreen Bold 15px white, and a yellow badge (`#ffcc00`, text `#553300`) showing Herdr's running version, such as "V.0.1.18". On the right are a search button (opens the picker) and a sidebar toggle, both 22px translucent white squares. On macOS the header leaves 80px for the window buttons.
+2. **Panels.** Spaces, Agents and YouTube are stacked with 6px padding and 6px gaps. Each panel is a `#aabbd8` box with a 1px white border and 6px corners. Inside each one is a 24px white title box (border `#8899bb`, 4px corners) with the panel name in Silkscreen 12px, then a cream body (`#efede2`) with a 1px white border.
+   - **Spaces.** Each row has an 18px colored letter tag (2px corners, white text), the space name in Galmuri11 Spaced 13px, and the repo and branch on the right in 12px `#8a8676`. The tag colors are `#3d9bb0`, `#e08a2e`, `#4a7fd6`, `#cc5588`, `#99aa33` and `#c84444`. A blue "+" button in the title box makes a new space.
+   - **Agents.** Each agent is a 68px tile (`#f8f6ec`, 1px `#ccccbb` border, 3px corners). A 66 by 58px slot on the left holds the pet at 60 by 54px. To its right are the space name in Galmuri11 Spaced Bold 13px, the active tab's title in 11px `#8a8676`, and a status word in Silkscreen 9px: RUNNING `#5c8a00`, NEEDS YOU `#dd1111`, DONE `#0b78e3`, IDLE `#8a8676`. Sub-agents hang under their parent by a tree line as 48px tiles with a 40 by 36px pet. The default sort groups tiles under WORKING and IDLE headers in Silkscreen 10.5px with a count box.
+   - **YouTube.** A white search field (1px `#8899bb` border, `#002255` while focused) with the game's orange SEARCH button sprite (38 by 17px) at its right end. Results are 48px rows: a 62 by 38px thumbnail in a slot, the title in 12px and the channel and length in 12px `#7d7a6c`. While a video plays in the sidebar, the video replaces this panel, at 16:9 of the sidebar's width.
+3. **Player controls**, 92px. A glossy silver gradient (`#f4f7f7` to `#9fb7b7`) with a white line across the middle. A dark green box (`#33402f` to `#1d2a1d`, black border) holds a black "LV." plate with the play time in gold Silkscreen Bold, then the title in white. Below it are two rows. The first has play/pause and stop as 26 by 18px glossy blue buttons, then "EXP" and the seek gauge, labelled like `[42.10%]`. The second has mute, then "MP" and the volume gauge, labelled like `70 / 100`. The gauges are black-edged and 14px tall with faint ticks every 10%: EXP fills `#eeff00` to `#99dd00`, MP fills `#33ccff` to `#0066ee`.
+4. **Footer**, 69px, the same silver gradient. It has three glossy buttons: SETTINGS (blue), + MACHINE (blue) and COMMANDS (red, opens the command palette). SETTINGS shows "SETTINGS ●" while an update is waiting.
+
+**Work area.** A 42px tab bar and a 28px status bar, both in Galmuri11 Spaced, with the tab text at 12px and the status text at 11px. The tab bar has no Files or Changes buttons. Between them, panes sit on the periwinkle canvas (`#9fb2d2`) with 8px padding and gaps, a 1px `#557799` border and 6px corners, and Herdr's `pane` header. The focused pane looks the same as the others. Terminals use the `maple` theme: background `#fbfaf3`, text `#2e2c25`, cursor `#cc5588`.
+
+Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has something to scroll.
+
+## How it behaves
+
+- **Agent status** is the pet's animation:
+  - working: Kino walks
+  - blocked: a "?" bubble pops over Kino's head
+  - done: Kino's eyes turn to hearts
+  - idle: Kino sleeps under a pink blanket, with "Zz" rising
+- **Selection.** The selected space and the focused agent tile are white with a 2px `#2a62c9` outline. Other tiles get a `#8899bb` border on hover.
+- **Agent tiles.** Clicking a tile focuses its pane. Hovering a tile shows a pin button, the game's "Maple Flag" item icon: faded to pin, solid to unpin. A parent with sub-agents shows a fold button, the game's blue − (open) or + (folded). Clicking a sub-agent tile focuses it, or peeks at it if it has no pane.
+- **Spaces.** Clicking a row switches to that space, right-clicking opens its menu, and dragging reorders. In a long row the repo and branch shrink and disappear before the name is shortened.
+- **Narrow sidebar** (under 160px):
+  - Spaces become full-width 34px colored letter blocks. A small dot sits on the corner when an agent in that space is blocked or done.
+  - Agents become 52 by 48px pet slots with the space's letter tag in the top-left corner. Hovering shows space, tab and status.
+  - The YouTube panel hides, and the controls shrink to play/pause, stop and the two gauges. The panel comes back when the sidebar widens again, within about half a second.
+- **YouTube.**
+  - Enter or the SEARCH button searches YouTube; a URL plays at once. While a video starts, its row shows a filling EXP gauge and "LOADING".
+  - The seek and volume gauges drag. Videos always play in the sidebar.
+  - The controls poll mpv twice a second.
+
+## Built from
+
+**Layout** (`layouts/maple.json`): a root row with `sidebar` (column, 380px, not resizable) and `work` (column).
+- `sidebar` holds `brand` (block, `maple-chrome`, `window_drag`), `sidebar-lists` (column) and `sidebar-footer` (block, `maple-chrome` with props `{footer: true}`).
+- `sidebar-lists` holds `spaces` (`maple-spaces`), `agents` (`maple-agents`), `yt-screen` (a stack whose child `yt-search` is `maple-yt-search`) and `yt-controls` (`maple-yt-controls`).
+- `work` holds `tabs` (`maple-tabs`), `work-body` (row with the `main` block, `{tab: "active"}`) and `status` (`maple-status`).
+- The root sets `theme: "maple"`, `ui_font: "Arial"` and `titlebar: "none"`.
+- `maple-yt-search` adds a `yt-video` block, holding the mpv terminal, to `yt-screen` with `layout.set`.
+
+**Theme** (`themes/maple.json`): terminal colors plus panel colors such as `canvas`, `chrome` and `selected`, and the status colors used for working, blocked, done and idle.
+
+**Mods:**
+- `maple-chrome`: the header and footer, plus the shared kit `maple.js` (palette `M`, `titleBar`, `button`, `tag`, `gauge`, `gradient`, `scrollArea`). Mods can't import across folders, so `maple-spaces`, `maple-agents`, `maple-yt-search` and `maple-yt-controls` each carry an identical copy of `maple.js`. The fonts load from `maple-chrome/fonts/`.
+- `maple-spaces` and `maple-agents`: copies of Herdr's `spaces` and `agents` mods with the Maple look. Agents pick a pet folder from `sprites/` by a hash of the terminal address, so each agent keeps the same pet.
+- `maple-yt-search` and `maple-yt-controls`: the YouTube player. `search.py` runs `yt-dlp` and saves thumbnails to `maple-yt-search/.thumbs`. `play.py` starts `mpv` in an `hc` terminal. `mpvctl.py` talks to mpv over its IPC socket at `~/.cache/ytplayer/mpv.sock`.
+- `maple-tabs` and `maple-status`: copies of Herdr's `tabs` and `workspace-status` with the font changed. `maple-tabs` also has the Files and Changes buttons removed.
+
+**Herdr calls:** `run` with `space.select`, `space.new`, `space.move`, `pane.focus`, `terminal.peek`, `terminal.pin`, `layout.select`, `layout.resize`, `layout.hide`, `layout.show`, `layout.set`, `app.settings`, `app.palette`, `mod.open`. Also `setAgentOrder`, `shared` / `setShared` (`space.colors`, `yt.playing`, `agents.sort`), `exec`, `updates()`.
+
+**Programs:** `python3`, `yt-dlp`, `mpv`, `hc`.
+
+**Art:**
+- From the version 83 game files (UI.wz and the item icons, read through maplestory.io): `maple-leaf.png` (the login logo's leaf), `maple-yt-search/search-*.png` (Item Search window), `maple-agents/icons/fold-open.png` and `fold-closed.png` (Basic.img BtMin and BtMax) and `maple-agents/icons/flag.png` (the "Maple Flag" item).
+- `maple-agents/sprites/kino/*.webp` are Kino pet frames, built into one looping animated WebP per status by `build-sprites.py`.
+- The palette colors come from pixels in the Character Stat window, the Item Inventory window, the status bar and the OK button.
+
+**Fonts** (SIL Open Font License, licenses next to them):
+- Silkscreen Regular and Bold.
+- Galmuri11 Spaced: Galmuri11 with one extra pixel (100 units) after every glyph, made by `space-font.py`, because Herdr's UI kit has no letter spacing.
+
+## Watch out
+
+- **New fonts.** Herdr loads font files only at start and on a look change. After copying the fonts, run `herdr-app do app.theme --name maple`. A mod drawn before the fonts loaded keeps the fallback font until it re-renders; saving its `main.js` re-renders it.
+- **Animated pets.** `.frames()` only cycles text, so the pets are animated WebP files. Herdr's `image()` plays them natively. Pet frames carry no origin point, so `build-sprites.py` places each frame by its bottom edge, centered. The "what" animation is left-aligned instead, because its bubble sits to the right of the body.
+- **Adding pets.** Run `python3 mods/maple-agents/build-sprites.py <frames folder> [name]` on a folder of frames named `<animation>_<n>.png` (`move_0.png`, `what_3.png`, ...). It needs Pillow. Each new folder under `sprites/` joins the random pick.
+- **Scrollbar.** A v83-sprite scrollbar can't drag. A `ScrollHandle` can't be set to an offset, and Herdr's `Scrollbar` doesn't pair with a list that has a handle. Herdr's thumb is translucent gray whatever the theme says, and it widens on hover in three steps, so a colored bar underneath doesn't stay aligned. Keep Herdr's bar.
+- **Shared kit.** Edit `maple-chrome/maple.js`, then copy it into the other four mods.
+- **Narrow sidebar.** The sidebar mods decide "narrow" by the `sidebar` node's width (under 160px), not by a flag.
+- **YouTube player.** It needs `yt-dlp` and `mpv` on PATH. mpv draws Kitty graphics into the `yt-video` terminal. When that terminal ends, Herdr drops the `yt-video` block and the search shows again.
+- **Clone metadata.** The `cloned_from` entries in the mods' `mod.json` name the author's own earlier copies (`ayre-*`). They are only metadata.
+- **Windows.** Untested.
+
+## Done when
+
+- `herdr-app check` passes for each of the seven `maple-*` mods, and `herdr-app status` shows `"errors": []` after `layout.switch {name: "maple"}`.
+- The panel titles show in Silkscreen and the names in Galmuri11 Spaced, with visible space between letters.
+- A working agent's tile shows Kino walking, and an idle one shows Kino asleep. A blocked agent shows the "?" bubble and NEEDS YOU in red.
+- Resizing the sidebar below 160px turns spaces into letter blocks and agents into pet slots, and hides the YouTube panel. Widening it brings everything back.
+- Searching "lofi" lists results with thumbnails, and clicking one plays it in the sidebar. The EXP gauge then advances and dragging it seeks.
+- The header badge matches `herdr-app --version`.

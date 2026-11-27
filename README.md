@@ -1,37 +1,24 @@
-# Arix
+# herdr-arix
 
-A Herdr layout with a YouTube player in the left sidebar and a restyled, square-cornered sidebar. See [RECIPE.md](RECIPE.md) for what it does and how to build it.
+Herdr layouts. Each folder is one layout with its own `layouts/`, `mods/` and `RECIPE.md`, so you can install either without the other.
 
-![Arix](preview.png)
+- [arix](arix/): Herdr's main layout with a YouTube player in the left sidebar.
+- [maple](maple/): a MapleStory pre-Big Bang (version 83) skin with animated pet tiles for agents and the YouTube player styled as the game's status bar.
 
-## Install
+## Install one
 
-1. **Install the programs the player runs.**
-   - macOS: `brew install python mpv yt-dlp`
-   - Windows (PowerShell):
+Copy a folder's `layouts/`, `mods/` and, for maple, `themes/` into Herdr's home (`~/.config/herdr-app`), check each mod, then switch to the layout. For maple on macOS or Linux:
 
-     ```powershell
-     winget install --id Python.Python.3.12 -e
-     winget install --id yt-dlp.yt-dlp -e
-     winget install --id shinchiro.mpv -e
-     $u = [Environment]::GetEnvironmentVariable('Path', 'User')
-     [Environment]::SetEnvironmentVariable('Path', "$u;C:\Program Files\MPV Player", 'User')
-     ```
+```sh
+h=~/.config/herdr-app
+cp maple/layouts/maple.json "$h/layouts/"
+cp maple/themes/maple.json "$h/themes/"
+cp -R maple/mods/maple-* "$h/mods/"
+for m in "$h"/mods/maple-*; do herdr-app check "$m"; done
+herdr-app do layout.switch --name maple
+herdr-app do app.theme --name maple   # loads the new fonts
+```
 
-     The mpv installer doesn't add itself to PATH, which is what the last two lines do. Restart Herdr afterwards so it picks up the new PATH. Until then, `python` opens the Microsoft Store stub and the player does nothing.
+Each folder's `RECIPE.md` lists what the layout needs (programs such as `yt-dlp` and `mpv`) and what to check after installing. Windows steps for arix are in [arix/README.md](arix/README.md).
 
-2. **Copy the layout, the mods and the font into Herdr's home** (`~/.config/herdr-app`, or `%USERPROFILE%\.config\herdr-app` on Windows):
-
-   ```sh
-   git clone https://github.com/arixpsy/herdr-arix
-   h=~/.config/herdr-app
-   cp -R herdr-arix/mods/* "$h/mods/"
-   cp herdr-arix/layouts/arix.json "$h/layouts/"
-   mkdir -p "$h/fonts" && cp herdr-arix/fonts/Michroma-Regular.ttf "$h/fonts/"
-   for m in yt-search yt-controls ayre-spaces ayre-agents ayre-workspace-chrome; do herdr-app check "$h/mods/$m"; done
-   herdr-app do layout.switch --name arix
-   ```
-
-   `herdr-app status` should then show `"errors": []`.
-
-No terminal or shell startup snippet is needed. The player starts mpv itself when you pick a video.
+The maple folder includes sprites from MapleStory's version 83 game files, which belong to Nexon.
