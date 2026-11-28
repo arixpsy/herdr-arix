@@ -3,7 +3,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
-import { M, PIXEL, TEXT, titleBar, gradient, tag, scrollState, scrollArea } from "./maple.js";
+import { M, PIXEL, TEXT, titleBar, gradient, tag, scrollState, scrollArea, panelTheme } from "./maple.js";
 // The spaces list's avatar colors, so a pet's corner tag matches its space.
 const SPACE_MARK = { ansi6: "#3d9bb0", ansi3: "#e08a2e", ansi4: "#4a7fd6", ansi5: "#cc5588", ansi2: "#99aa33", ansi1: "#c84444" };
 import * as fs from "fs/promises";
@@ -254,7 +254,7 @@ export default class Agents extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = panelTheme();
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();

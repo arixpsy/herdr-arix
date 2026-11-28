@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
-import { M, gradient } from "./maple.js";
+import { M, gradient, panelTheme } from "./maple.js";
 // Maple: tab labels in the sidebar's pixel font (mods/maple-chrome/fonts). The maple
 // layout has no Files/Changes panel, so their buttons are gone.
 // Windows can't use Galmuri; see TEXT in maple-chrome/maple.js.
@@ -63,7 +63,7 @@ export default class Tabs extends View {
   }
 
   render() {
-    const t = theme();
+    const t = panelTheme();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);

@@ -5,7 +5,7 @@
 
 import { div, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { window as herdrWindow } from "herdr";
+import { window as herdrWindow, theme } from "herdr";
 
 export const M = {
   frame: "#9fb2d2",     // window frame, periwinkle
@@ -33,6 +33,19 @@ export const M = {
   shop: ["#ee4444", "#991111"],
   silver: ["#f4f7f7", "#9fb7b7"], // status bar gloss
 };
+
+/**
+ * The theme for the cream maple panels. The terminals can be dark (themes/maple.json),
+ * so the sidebar, bars and headers take their ink and surface colors from here instead.
+ */
+export function panelTheme() {
+  return {
+    ...theme(),
+    foreground: "#2e2c25", muted: "#5a5748", dim: "#8a8676",
+    background: "#fbfaf3", popover: "#fbfaf3", surface: "#efede2", raised: "#f8f6ec",
+    hover: "#e7e9e0", selected: "#ffffff", chrome: "#dfe5ef", border: "#7f93b8", input: "#557799",
+  };
+}
 
 export const PIXEL = "Silkscreen";
 // Body text: Galmuri11 with one extra pixel between letters (space-font.py made it).

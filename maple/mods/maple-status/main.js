@@ -2,7 +2,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking } from "herdr";
 import * as fs from "fs/promises";
-import { button } from "./maple.js";
+import { button, panelTheme } from "./maple.js";
 // Maple: the sidebar's spaced pixel font (mods/maple-chrome/fonts).
 // Windows can't use Galmuri; see TEXT in maple-chrome/maple.js.
 const TEXT = window()?.platform === "windows" ? "DotGothic16" : "Galmuri11 Spaced";
@@ -40,33 +40,62 @@ function setBackground(image) {
   run("layout.set", { layout: tree });
 }
 
-// A random picture other than the one showing.
-async function shuffle() {
-  let names = [];
-  try { names = (await fs.readdir(`${appHome()}/${DIR}`)).filter((n) => /\.(jpe?g|png)$/i.test(n)); } catch { return; }
-  if (!names.length) return;
-  const now = currentImage();
-  const pool = names.length > 1 ? names.filter((n) => `${DIR}/${n}` !== now) : names;
-  setBackground(`${DIR}/${pool[Math.floor(Math.random() * pool.length)]}`);
+// Each tab keeps its own picture, in shared "maple.tabBackgrounds" (tab id -> image path),
+// so it survives restarts. A tab seen for the first time gets a random one.
+const tabPictures = () => shared("maple.tabBackgrounds") ?? {};
+
+function pick(names, avoid) {
+  const pool = names.length > 1 ? names.filter((n) => `${DIR}/${n}` !== avoid) : names;
+  return `${DIR}/${pool[Math.floor(Math.random() * pool.length)]}`;
 }
 
 export default class WorkspaceStatus extends View {
-  // Once per Herdr launch (globalThis outlives mod reloads, not the app): a fresh picture
-  // if the background is on, none if it was switched off.
   init(_props, cx) {
-    if (globalThis.__mapleBackground || checking()) return;
-    globalThis.__mapleBackground = true;
-    cx.spawn(async () => {
-      if (backgroundOn()) await shuffle();
-      else if (currentImage()) setBackground(null);
+    this.names = [];
+    this.shownTab = null;
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      try { this.names = (await fs.readdir(`${appHome()}/${DIR}`)).filter((n) => /\.(jpe?g|png)$/i.test(n)); } catch { this.names = []; }
+      cx.notify();
     });
   }
 
-  toggleBackground(cx) {
+  // Show the active tab's picture (or none while switched off). Runs from render, and only
+  // acts when the tab or the picture it should show changes.
+  syncBackground(tabId) {
+    if (checking() || !this.names.length || !tabId) return;
+    if (!backgroundOn()) {
+      if (currentImage()) setBackground(null);
+      this.shownTab = tabId;
+      return;
+    }
+    let map = tabPictures();
+    let image = map[tabId];
+    if (!image || !this.names.some((n) => `${DIR}/${n}` === image)) {
+      image = pick(this.names, currentImage());
+      // Forget closed tabs while saving the new one.
+      const open = new Set(spaces().flatMap((sp) => sp.tabs.map((tb) => tb.id)));
+      map = Object.fromEntries(Object.entries(map).filter(([id]) => open.has(id)));
+      map[tabId] = image;
+      setShared("maple.tabBackgrounds", map);
+    }
+    this.shownTab = tabId;
+    if (currentImage() !== image) setBackground(image);
+  }
+
+  // SHUFFLE: a new picture for the active tab.
+  shuffle(tabId) {
+    if (!this.names.length || !tabId) return;
+    const image = pick(this.names, currentImage());
+    setShared("maple.tabBackgrounds", { ...tabPictures(), [tabId]: image });
+    setBackground(image);
+  }
+
+  toggleBackground(tabId) {
     const on = !backgroundOn();
     setShared("maple.background", { on });
-    if (on) cx.spawn(async () => { await shuffle(); });
-    else setBackground(null);
+    if (!on) setBackground(null);
+    else this.syncBackground(tabId);
   }
 
   // The palette key as actually bound, not a hardcoded one; without a
@@ -81,8 +110,10 @@ export default class WorkspaceStatus extends View {
   }
 
   render() {
-    const t = theme();
+    const t = panelTheme();
     const space = spaces().find(s => s.active);
+    const tabId = space?.tabs?.find((tb) => tb.active)?.id ?? null;
+    this.syncBackground(tabId);
     const list = agents();
     const needs = list.filter(a => a.status === "blocked").length;
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
@@ -96,10 +127,10 @@ export default class WorkspaceStatus extends View {
         .child(button("bg-toggle", backgroundOn() ? "BG ON" : "BG OFF", { h: 18, w: 58 })
           .when(!backgroundOn(), (el) => el.opacity(0.6))
           .tooltip(backgroundOn() ? "Hide the background picture" : "Show a background picture")
-          .on_click((_e, cx) => this.toggleBackground(cx)))
+          .on_click(() => this.toggleBackground(tabId)))
         .child(button("bg-shuffle", "SHUFFLE", { h: 18, w: 62, enabled: backgroundOn() })
           .tooltip("Another background picture")
-          .when(backgroundOn(), (el) => el.on_click((_e, cx) => cx.spawn(async () => { await shuffle(); })))))
+          .when(backgroundOn(), (el) => el.on_click(() => this.shuffle(tabId)))))
       .child(div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(this.hint(t)));
   }
 }

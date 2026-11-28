@@ -8,7 +8,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout } from "herdr";
-import { M, PIXEL, TEXT, gradient } from "./maple.js";
+import { M, PIXEL, TEXT, gradient, panelTheme } from "./maple.js";
 
 // Match the first visible tab frame, including the active child of a stack.
 function paneFrame(node) {
@@ -60,7 +60,7 @@ export default class Pane extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = panelTheme();
     const p = this.me();
     if (!p) return div();
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
@@ -78,12 +78,15 @@ export default class Pane extends View {
       .when(bottom, el => el.border_t(1))
       .when(!bottom, el => el.border_b(1))
       .border_color("#557799")
-      .child(gradient(M.frame, M.frameDark))
+      // The focused pane's band is the selection blue; the others keep the periwinkle.
+      .child(p.focused ? gradient("#4f8fe0", "#2a62c9") : gradient(M.frame, M.frameDark))
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
       // The white title box: icon, name, folder.
       .child(h_flex().relative().flex_1().min_w(0).h(21).px(7).gap(7).items_center()
-        .bg("#ffffff").border_1().border_color(M.titleLine).rounded(3)
+        .bg("#ffffff").border_1().border_color(p.focused ? "#1d4f9c" : M.titleLine).rounded(3).overflow_hidden()
+        // The focused pane's title box gets the selected tiles' pink edge.
+        .when(Boolean(p.focused), (el) => el.child(div().absolute().left(0).top(0).bottom(0).w(3).bg(M.pink)))
         .when(Boolean(pic), (el) => el.child(pic))
         .child(div().flex_none().truncate().max_w(260).font_family(TEXT).font_bold().text_size(12).text_color("#222222").child(name))
         .child(div().flex_1().truncate().font_family(TEXT).text_size(11).text_color("#7d7a6c").child(folder(p.cwd)))

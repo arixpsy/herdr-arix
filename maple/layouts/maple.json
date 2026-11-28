@@ -109,7 +109,7 @@
             }
           },
           "size": {
-            "px": 69
+            "px": 48
           }
         }
       ],
@@ -211,7 +211,7 @@
     12,
     16
   ],
-  "terminal_opacity": 0.6,
+  "terminal_opacity": 0.7,
   "toast": "maple-toast",
   "terminal_menu": "maple-menu"
 }

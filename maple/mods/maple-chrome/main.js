@@ -37,7 +37,8 @@ export default class MapleChrome extends View {
     const collapsed = narrow();
     const macRail = collapsed && window()?.platform === "macos";
 
-    // Footer: glossy buttons in the style of the v83 status bar's MENU / SHOP buttons.
+    // Footer: glossy buttons in the style of the v83 status bar's MENU buttons. (The command
+    // palette has the header's search button and the status bar's hint.)
     if (props()?.footer) {
       const ready = Boolean(updates().app.ready);
       const bar = h_flex().relative().size_full().px(8).gap(6).items_center().justify_center()
@@ -50,8 +51,7 @@ export default class MapleChrome extends View {
       }
       return bar
         .child(button("settings", ready ? "SETTINGS ●" : "SETTINGS", { h: 26 }).flex_1().on_click(() => run("app.settings")))
-        .child(button("machine", "+ MACHINE", { h: 26 }).flex_1().on_click(() => run("mod.open", { name: "machine-add" })))
-        .child(button("commands", "COMMANDS", { kind: "shop", h: 26 }).flex_1().on_click(() => run("app.palette")));
+        .child(button("machine", "+ MACHINE", { h: 26 }).flex_1().on_click(() => run("mod.open", { name: "machine-add" })));
     }
 
     // Header: the frame's blue band with a white-outlined pixel title, like the login sign.

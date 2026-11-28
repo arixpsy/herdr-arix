@@ -6,7 +6,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
-import { M, PIXEL, TEXT, titleBar, tag, button, scrollState, scrollArea } from "./maple.js";
+import { M, PIXEL, TEXT, titleBar, tag, button, scrollState, scrollArea, panelTheme } from "./maple.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -549,7 +549,7 @@ export default class Spaces extends View {
   }
 
   render() {
-    const t = theme();
+    const t = panelTheme();
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();

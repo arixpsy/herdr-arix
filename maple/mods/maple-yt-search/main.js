@@ -7,7 +7,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, appHome, home, theme, window, shared, readTextFile, layout, run, setShared } from "herdr";
-import { M, PIXEL, TEXT, titleBar, gradient, scrollState, scrollArea } from "./maple.js";
+import { M, PIXEL, TEXT, titleBar, gradient, scrollState, scrollArea, panelTheme } from "./maple.js";
 
 const PY = (name) => `${appHome()}/mods/maple-yt-controls/${name}`;
 // Windows installs Python as python; its python3 is a Microsoft Store stub.
@@ -151,7 +151,7 @@ export default class YtSearch extends View {
     // Fold the panel (maple-yt-controls sizes it) unless there is something to show.
     const expanded = this.results.length > 0 || this.searching || Boolean(this.message) || Boolean(this.starting);
     if (shared("yt.expanded") !== expanded) setShared("yt.expanded", expanded);
-    const t = theme();
+    const t = panelTheme();
     return v_flex().id("yt-search").size_full().min_h(0).text_color(M.ink)
       .child(titleBar("YOUTUBE"))
       .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2)
