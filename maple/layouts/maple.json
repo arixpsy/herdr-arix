@@ -211,5 +211,7 @@
     12,
     16
   ],
-  "terminal_opacity": 0.6
+  "terminal_opacity": 0.6,
+  "toast": "maple-toast",
+  "terminal_menu": "maple-menu"
 }

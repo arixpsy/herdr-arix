@@ -20,6 +20,10 @@ Left to right: a 380px sidebar, then the work area.
 
 Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has something to scroll.
 
+**Notifications** look like the game's NPC chat window: a `#e4e4e0` frame with a 1px white edge. On the left is a 62px column with a `#d6d6d0` portrait slot (1px `#555555` border) holding the agent's pet, and a 13px navy bar (`#113355`) under it with the pet's name in Silkscreen 7px, such as "MICROSLIME". General messages show the maple leaf and "HERDR". On the right is a white text box (1px `#9a9a94`) with the title in bold `#113355` and the message on the next line, both Galmuri11 Spaced 11.5px and cut to one line each. Under the box sit the game's orange OK (46 by 18px) and green END CHAT (85 by 18px) buttons, right-aligned.
+
+**Right-click menus** for terminals, tabs and spaces look like the game's player menu: a `#111111` panel with a 1px white edge, an 18px blue title bar (`#3366aa`, 1px `#99bbee`) reading TERMINAL, TAB or SPACE, and 20px light-blue pill items (`#33aadd`, `#55ccff` when hovered or selected) with a white dot, the label in Silkscreen 9px capitals and the key on the right in `#d8f2ff`.
+
 ## How it behaves
 
 - **Agent status** is the pet's animation:
@@ -40,6 +44,9 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
   - Enter or the SEARCH button searches YouTube; a URL plays at once. While a video starts, its row shows a filling EXP gauge and "LOADING".
   - The seek and volume gauges drag. Videos always play in the sidebar.
   - The controls poll mpv twice a second.
+- **Notifications.** The pet in the portrait acts out the notification's level: hearts for success (an agent finished), its blocked animation for warning or error, sleeping for info. OK, or a click anywhere on it, runs the notification's action, such as `agent.focus`; END CHAT only dismisses it. A notification with no action has no OK.
+- **Sounds.** An agent finishing plays the game's quest-clear jingle (`maple-chrome/sounds/quest-clear.mp3`, 2.4s); an agent needing you plays the party-invite ping (`party-invite.mp3`, 1s). These come from `settings.json` (see Watch out).
+- **Right-click menus.** The same items and keys as Herdr's own menu: ↑ and ↓ move, Enter runs, Esc closes.
 
 ## Built from
 
@@ -47,23 +54,26 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - `sidebar` holds `brand` (block, `maple-chrome`, `window_drag`), `sidebar-lists` (column) and `sidebar-footer` (block, `maple-chrome` with props `{footer: true}`).
 - `sidebar-lists` holds `spaces` (`maple-spaces`), `agents` (`maple-agents`), `yt-screen` (a stack whose child `yt-search` is `maple-yt-search`) and `yt-controls` (`maple-yt-controls`).
 - `work` holds `tabs` (`maple-tabs`), `work-body` (row with the `main` block, `{tab: "active"}`) and `status` (`maple-status`).
-- The root sets `theme: "maple"`, `ui_font: "Arial"` and `titlebar: "none"`.
+- The root sets `theme: "maple"`, `ui_font: "Arial"`, `titlebar: "none"`, `toast: "maple-toast"` and `terminal_menu: "maple-menu"`.
 - `maple-yt-search` adds a `yt-video` block, holding the mpv terminal, to `yt-screen` with `layout.set`.
 
 **Theme** (`themes/maple.json`): terminal colors plus panel colors such as `canvas`, `chrome` and `selected`, and the status colors used for working, blocked, done and idle.
 
 **Mods:**
-- `maple-chrome`: the header and footer, plus the shared kit `maple.js` (palette `M`, `titleBar`, `button`, `tag`, `gauge`, `gradient`, `scrollArea`). Mods can't import across folders, so `maple-spaces`, `maple-agents`, `maple-yt-search`, `maple-yt-controls` and `maple-status` each carry an identical copy of `maple.js`. The fonts load from `maple-chrome/fonts/`.
+- `maple-chrome`: the header and footer, plus the shared kit `maple.js` (palette `M`, `titleBar`, `button`, `tag`, `gauge`, `gradient`, `scrollArea`). Mods can't import across folders, so `maple-spaces`, `maple-agents`, `maple-yt-search`, `maple-yt-controls`, `maple-status`, `maple-toast` and `maple-menu` each carry an identical copy of `maple.js`. The fonts load from `maple-chrome/fonts/`.
 - `maple-spaces` and `maple-agents`: copies of Herdr's `spaces` and `agents` mods with the Maple look. Agents pick a pet folder from `sprites/` by a hash of their top-level parent's address (from `terminals()` parents), so each agent keeps the same pet and sub-agents share their parent's.
 - `maple-yt-search` and `maple-yt-controls`: the YouTube player. `search.py` runs `yt-dlp` and saves thumbnails to `maple-yt-search/.thumbs`. `play.py` starts `mpv` in an `hc` terminal. `mpvctl.py` talks to mpv over its IPC socket at `~/.cache/ytplayer/mpv.sock`.
 - `maple-tabs` and `maple-status`: copies of Herdr's `tabs` and `workspace-status` with the font changed. `maple-tabs` also has the Files and Changes buttons removed. `maple-status` also owns the background: the launch pick and the BG ON/OFF and SHUFFLE buttons.
+- `maple-toast`: the notification mod (the layout's `toast`). It picks the portrait pet the same way as `maple-agents`, from `action.args.terminal`.
+- `maple-menu`: a copy of Herdr's `menu` with the player-menu look. It is the layout's `terminal_menu`, and `maple-tabs` and `maple-spaces` open it for their right-click menus.
 
 **Herdr calls:** `run` with `space.select`, `space.new`, `space.move`, `pane.focus`, `terminal.peek`, `terminal.pin`, `layout.select`, `layout.resize`, `layout.hide`, `layout.show`, `layout.set`, `app.settings`, `app.palette`, `mod.open`. Also `setAgentOrder`, `shared` / `setShared` (`space.colors`, `yt.playing`, `agents.sort`), `exec`, `updates()`.
 
 **Programs:** `python3`, `yt-dlp`, `mpv`, `hc`.
 
 **Art:**
-- From the version 83 game files (UI.wz and the item icons, read through maplestory.io): `maple-leaf.png` (the login logo's leaf), `maple-yt-search/search-*.png` (Item Search window), `maple-agents/icons/fold-open.png` and `fold-closed.png` (Basic.img BtMin and BtMax) and `maple-agents/icons/flag.png` (the "Maple Flag" item).
+- From the version 83 game files (UI.wz and the item icons, read through maplestory.io): `maple-leaf.png` (the login logo's leaf), `maple-yt-search/search-*.png` (Item Search window), `maple-agents/icons/fold-open.png` and `fold-closed.png` (Basic.img BtMin and BtMax) and `maple-agents/icons/flag.png` (the "Maple Flag" item) and `maple-toast/ok*.png` and `end-chat*.png` (the NPC chat window, UtilDlgEx).
+- From the game's Sound.wz: `maple-chrome/sounds/quest-clear.mp3` (Game.img/QuestClear) and `party-invite.mp3` (UI.img/Invite), MP3 data taken out of the WZ sound header.
 - `maple-agents/sprites/<pet>/*.webp` are the 12 pets' frames, built into one looping animated WebP per status by `build-sprites.py`.
 - The palette colors come from pixels in the Character Stat window, the Item Inventory window, the status bar and the OK button.
 
@@ -78,7 +88,9 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - **Animated pets.** `.frames()` only cycles text, so the pets are animated WebP files. Herdr's `image()` plays them natively. Pet frames carry no origin point, so `build-sprites.py` places each frame by its bottom edge, centered. Kino's "what" frames are left-aligned instead, because its bubble sits to the right of the body (`LEFT` in the script). Microyeti's body still shifts a little when its bubble shows. Each pet's canvas is padded to the slot's 10:9 shape, so large pets (Pink Bean) draw smaller rather than squashed.
 - **Adding pets.** Run `python3 mods/maple-agents/build-sprites.py <frames folder> [name]` on a folder of frames named `<animation>_<n>.png` (`move_0.png`, `what_3.png`, ...), or pass several folders to build them all. The folder name becomes the pet id ("Baby Nero" becomes `baby-nero`). For each status the script takes the first animation in its list with at least 3 frames; blocked tries what, hungry, cry, chat, angry. It needs Pillow. Each new folder under `sprites/` joins the pick.
 - **Scrollbar.** A v83-sprite scrollbar can't drag. A `ScrollHandle` can't be set to an offset, and Herdr's `Scrollbar` doesn't pair with a list that has a handle. Herdr's thumb is translucent gray whatever the theme says, and it widens on hover in three steps, so a colored bar underneath doesn't stay aligned. Keep Herdr's bar.
-- **Shared kit.** Edit `maple-chrome/maple.js`, then copy it into the other five mods.
+- **Shared kit.** Edit `maple-chrome/maple.js`, then copy it into the other seven mods that carry it.
+- **Sounds are personal.** Agent sounds are set in Herdr's `settings.json`, not the layout, so they apply to every layout. To use them, set `"sounds": { "enabled": true, "done": "mods/maple-chrome/sounds/quest-clear.mp3", "blocked": "mods/maple-chrome/sounds/party-invite.mp3" }` (paths are relative to Herdr's home).
+- **Toast height.** Herdr gives notifications a fixed height and ignores an `overlay` height in the toast's `mod.json`. That is why the name bar sits under the portrait and the title and message get one line each.
 - **Narrow sidebar.** The sidebar mods decide "narrow" by the `sidebar` node's width (under 160px), not by a flag.
 - **YouTube player.** It needs `yt-dlp` and `mpv` on PATH. mpv draws Kitty graphics into the `yt-video` terminal. When that terminal ends, Herdr drops the `yt-video` block and the search shows again.
 - **Background pick.** It runs once per app launch: `globalThis` survives mod reloads but not a restart. The pane frame's `background` takes `{image, fit}` like any node, and `terminal_opacity` below 1 is what lets it show through. Below 0.6 the theme's dim gray text gets hard to read over busy pictures.
@@ -87,7 +99,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 
 ## Done when
 
-- `herdr-app check` passes for each of the seven `maple-*` mods, and `herdr-app status` shows `"errors": []` after `layout.switch {name: "maple"}`.
+- `herdr-app check` passes for each of the nine `maple-*` mods, and `herdr-app status` shows `"errors": []` after `layout.switch {name: "maple"}`.
 - The panel titles show in Silkscreen and the names in Galmuri11 Spaced, with visible space between letters (DotGothic16 on Windows).
 - A working agent's pet walks and an idle one sleeps. A blocked agent shows its blocked animation and NEEDS YOU in red. Several agents show different pets.
 - Resizing the sidebar below 160px turns spaces into letter blocks and agents into pet slots, and hides the YouTube panel. Widening it brings everything back.
@@ -95,3 +107,5 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - The header badge matches `herdr-app --version`.
 - A background picture shows faded behind every terminal pane, and a Herdr restart usually shows a different one.
 - SHUFFLE changes the picture at once. BG OFF removes it and makes terminals opaque, and it stays off after a restart.
+- An agent finishing posts an NPC-window notification with its pet showing hearts, and plays the quest-clear jingle (with `settings.json` set as in Watch out).
+- Right-clicking a terminal opens the black and blue player menu titled TERMINAL.
