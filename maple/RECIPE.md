@@ -29,7 +29,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
   - idle: the pet sleeps
 - **Pets.** Baby Nero, Jr. Balrog, Kino, Microslime, Microyeti, Mini Yeti, Penguin, Pink Bean, Rock Spirit, Samoyed, Small Spirit and Tree Spirit. A sub-agent shows its top-level parent's pet.
 - **Selection.** The selected space and the focused agent tile are white with a 2px `#2a62c9` outline. Other tiles get a `#8899bb` border on hover.
-- **Agent tiles.** Clicking a tile focuses its pane. Hovering a tile shows a pin button, the game's "Maple Flag" item icon: faded to pin, solid to unpin. A parent with sub-agents shows a fold button, the game's blue − (open) or + (folded). Clicking a sub-agent tile focuses it, or peeks at it if it has no pane.
+- **Agent tiles.** Clicking a tile focuses its pane. A pinned tile always shows the game's "Maple Flag" item icon; clicking it unpins. Hovering an unpinned tile shows the flag faded; clicking it pins. A parent with sub-agents shows a fold button, the game's blue − (open) or + (folded). Clicking a sub-agent tile focuses it, or peeks at it if it has no pane.
 - **Spaces.** Clicking a row switches to that space, right-clicking opens its menu, and dragging reorders. In a long row the repo and branch shrink and disappear before the name is shortened.
 - **Narrow sidebar** (under 160px):
   - Spaces become full-width 34px colored letter blocks. A small dot sits on the corner when an agent in that space is blocked or done.

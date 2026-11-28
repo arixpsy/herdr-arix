@@ -428,7 +428,8 @@ export default class Agents extends View {
           .child(div().font_family(PIXEL).text_size(9).text_color(STATUS_INK[a.status] ?? t.dim).child(STATUS_WORD[a.status] ?? "")))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(this.hovered === a.address, el => el.child(pin));
+        // A pinned tile always shows its flag; others show it on hover.
+        .when(this.hovered === a.address || isPinned, el => el.child(pin));
     };
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
