@@ -462,8 +462,11 @@ export default class Agents extends View {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
-        .child(div().truncate().text_color(t[g.status] ?? t.dim).when(Boolean(g.caps), el => el.font_family(PIXEL).text_size(10.5)).child(g.caps ? g.label.toUpperCase() : g.label))
-        .when(byPriority || !open, (el) => el.child(div().px(4).border_1().border_color(t.input).font_family("JetBrains Mono").text_size(10).text_color(t.muted).child(String(g.members.length))))
+        .child(div().truncate().text_color(t[g.status] ?? t.dim).font_family(g.caps ? PIXEL : TEXT).text_size(g.caps ? 10.5 : 12).child(g.caps ? g.label.toUpperCase() : g.label))
+        // The count as a small periwinkle square tag, like the spaces list's letter tags.
+        .when(byPriority || !open, (el) => el.child(div().flex_none().size(15).rounded(2).flex().items_center().justify_center()
+          .bg("#7f93b8").border_1().border_color("#ffffff99").font_family(PIXEL).text_size(8).text_color("#ffffff")
+          .child(String(g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
