@@ -37,7 +37,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - **Spaces.** Clicking a row switches to that space, right-clicking opens its menu, and dragging reorders. In a long row the repo and branch shrink and disappear before the name is shortened.
 - **Narrow sidebar** (under 160px):
   - Spaces become full-width 34px colored letter blocks. A small dot sits on the corner when an agent in that space is blocked or done.
-  - Agents become 52 by 48px pet slots with the space's letter tag in the top-left corner. Hovering shows space, tab and status.
+  - Agents become 52 by 48px pet slots with the space's letter tag in the top-left corner. Hovering shows space, tab and status. Under them, a 48 by 20px glossy blue "»" button, like the footer's, expands the sidebar again.
   - The YouTube panel hides, and the controls shrink to play/pause, stop and the two gauges. The panel comes back when the sidebar widens again, within about half a second.
 - **Background.** Each tab keeps its own picture from `maple-chrome/backgrounds/`, saved in shared `maple.tabBackgrounds` (tab id to image path) so it survives restarts. A tab seen for the first time gets a random one, other than the picture showing. Switching tabs or spaces makes `maple-status` swap the pane frame's `background` with `layout.set`. SHUFFLE picks a new picture for the current tab. BG OFF removes the picture and sets `terminal_opacity` back to 1; BG ON brings back each tab's picture at 0.7. The on/off choice is kept in shared `maple.background`. Closed tabs are dropped from the map. Any `.jpg` or `.png` added to the folder joins the pool.
 - **YouTube.**

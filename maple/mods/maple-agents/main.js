@@ -3,7 +3,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
-import { M, PIXEL, TEXT, titleBar, gradient, tag, scrollState, scrollArea, panelTheme } from "./maple.js";
+import { M, PIXEL, TEXT, titleBar, gradient, tag, button, scrollState, scrollArea, panelTheme } from "./maple.js";
 // The spaces list's avatar colors, so a pet's corner tag matches its space.
 const SPACE_MARK = { ansi6: "#3d9bb0", ansi3: "#e08a2e", ansi4: "#4a7fd6", ansi5: "#cc5588", ansi2: "#99aa33", ansi1: "#c84444" };
 import * as fs from "fs/promises";
@@ -503,18 +503,11 @@ export default class Agents extends View {
       .when(collapsed, (el) =>
         el.child(
           h_flex()
-            .h(28)
+            .h(30)
             .items_center()
             .justify_center()
-            .child(
-              div()
-                .id("collapse")
-                .text_size(13)
-                .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
-                .on_click(toggleSidebar)
-                .child("»"),
-            ),
+            // The footer's glossy blue button, so the rail's controls match.
+            .child(button("collapse", "»", { w: 48, h: 20 }).tooltip("Expand the sidebar").on_click(toggleSidebar)),
         ),
       );
   }
