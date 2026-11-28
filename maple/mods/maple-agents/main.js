@@ -118,8 +118,11 @@ export default class Agents extends View {
     });
   }
 
+  // A sub-agent takes its top-level parent's pet, so a family shares one.
   sprite(a) {
-    const pet = this.pets[hash(a.address) % this.pets.length];
+    let root = a.address;
+    for (let i = 0; i < 16 && this.parents?.get(root); i++) root = this.parents.get(root);
+    const pet = this.pets[hash(root) % this.pets.length];
     return `mods/maple-agents/sprites/${pet}/${SPRITE_STATUS[a.status] ?? "idle"}.webp`;
   }
 
@@ -258,6 +261,7 @@ export default class Agents extends View {
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
+    this.parents = new Map(all.filter((k) => k.parent).map((k) => [k.address, k.parent]));
     this.migratePins(all);
     const shown = focused()?.agent;
     const now = Date.now();

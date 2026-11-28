@@ -1,6 +1,6 @@
 # Maple
 
-A skin of the Arix layout in the style of MapleStory before the Big Bang update (game version 83, 2009). The sidebar's panels are drawn like the game's Character Stat and Item Inventory windows: a periwinkle frame, a white title box with pixel capitals and a cream body. Each agent is a tile with one of 14 animated MapleStory pets whose animation shows the agent's status. The YouTube player's controls look like the game's status bar, with an EXP gauge for seeking and an MP gauge for volume.
+A skin of the Arix layout in the style of MapleStory before the Big Bang update (game version 83, 2009). The sidebar's panels are drawn like the game's Character Stat and Item Inventory windows: a periwinkle frame, a white title box with pixel capitals and a cream body. Each agent is a tile with one of 12 animated MapleStory pets whose animation shows the agent's status. The YouTube player's controls look like the game's status bar, with an EXP gauge for seeking and an MP gauge for volume.
 
 ## What you see
 
@@ -24,10 +24,10 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 
 - **Agent status** is the pet's animation:
   - working: the pet walks
-  - blocked: Kino, Microyeti and Mir show a "?" bubble. Baby Nero, Corgi Pup, Pink Bean, Samoyed and the three spirits look hungry. Jr. Balrog, Microslime and Mini Yeti cry. Penguin chats.
+  - blocked: Kino and Microyeti show a "?" bubble. Baby Nero, Pink Bean, Samoyed and the three spirits look hungry. Jr. Balrog, Microslime and Mini Yeti cry. Penguin chats.
   - done: hearts
   - idle: the pet sleeps
-- **Pets.** Baby Nero, Corgi Pup, Jr. Balrog, Kino, Microslime, Microyeti, Mini Yeti, Mir, Penguin, Pink Bean, Rock Spirit, Samoyed, Small Spirit and Tree Spirit.
+- **Pets.** Baby Nero, Jr. Balrog, Kino, Microslime, Microyeti, Mini Yeti, Penguin, Pink Bean, Rock Spirit, Samoyed, Small Spirit and Tree Spirit. A sub-agent shows its top-level parent's pet.
 - **Selection.** The selected space and the focused agent tile are white with a 2px `#2a62c9` outline. Other tiles get a `#8899bb` border on hover.
 - **Agent tiles.** Clicking a tile focuses its pane. Hovering a tile shows a pin button, the game's "Maple Flag" item icon: faded to pin, solid to unpin. A parent with sub-agents shows a fold button, the game's blue − (open) or + (folded). Clicking a sub-agent tile focuses it, or peeks at it if it has no pane.
 - **Spaces.** Clicking a row switches to that space, right-clicking opens its menu, and dragging reorders. In a long row the repo and branch shrink and disappear before the name is shortened.
@@ -53,7 +53,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 
 **Mods:**
 - `maple-chrome`: the header and footer, plus the shared kit `maple.js` (palette `M`, `titleBar`, `button`, `tag`, `gauge`, `gradient`, `scrollArea`). Mods can't import across folders, so `maple-spaces`, `maple-agents`, `maple-yt-search` and `maple-yt-controls` each carry an identical copy of `maple.js`. The fonts load from `maple-chrome/fonts/`.
-- `maple-spaces` and `maple-agents`: copies of Herdr's `spaces` and `agents` mods with the Maple look. Agents pick a pet folder from `sprites/` by a hash of the terminal address, so each agent keeps the same pet.
+- `maple-spaces` and `maple-agents`: copies of Herdr's `spaces` and `agents` mods with the Maple look. Agents pick a pet folder from `sprites/` by a hash of their top-level parent's address (from `terminals()` parents), so each agent keeps the same pet and sub-agents share their parent's.
 - `maple-yt-search` and `maple-yt-controls`: the YouTube player. `search.py` runs `yt-dlp` and saves thumbnails to `maple-yt-search/.thumbs`. `play.py` starts `mpv` in an `hc` terminal. `mpvctl.py` talks to mpv over its IPC socket at `~/.cache/ytplayer/mpv.sock`.
 - `maple-tabs` and `maple-status`: copies of Herdr's `tabs` and `workspace-status` with the font changed. `maple-tabs` also has the Files and Changes buttons removed.
 
@@ -63,7 +63,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 
 **Art:**
 - From the version 83 game files (UI.wz and the item icons, read through maplestory.io): `maple-leaf.png` (the login logo's leaf), `maple-yt-search/search-*.png` (Item Search window), `maple-agents/icons/fold-open.png` and `fold-closed.png` (Basic.img BtMin and BtMax) and `maple-agents/icons/flag.png` (the "Maple Flag" item).
-- `maple-agents/sprites/<pet>/*.webp` are the 14 pets' frames, built into one looping animated WebP per status by `build-sprites.py`.
+- `maple-agents/sprites/<pet>/*.webp` are the 12 pets' frames, built into one looping animated WebP per status by `build-sprites.py`.
 - The palette colors come from pixels in the Character Stat window, the Item Inventory window, the status bar and the OK button.
 
 **Fonts** (SIL Open Font License, licenses next to them):
@@ -74,7 +74,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 ## Watch out
 
 - **New fonts.** Herdr loads font files only at start and on a look change. After copying the fonts, run `herdr-app do app.theme --name maple`. A mod drawn before the fonts loaded keeps the fallback font until it re-renders; saving its `main.js` re-renders it.
-- **Animated pets.** `.frames()` only cycles text, so the pets are animated WebP files. Herdr's `image()` plays them natively. Pet frames carry no origin point, so `build-sprites.py` places each frame by its bottom edge, centered. Kino's "what" frames are left-aligned instead, because its bubble sits to the right of the body (`LEFT` in the script). Microyeti's body still shifts a little when its bubble shows. Each pet's canvas is padded to the slot's 10:9 shape, so large pets (Mir, Pink Bean) draw smaller rather than squashed.
+- **Animated pets.** `.frames()` only cycles text, so the pets are animated WebP files. Herdr's `image()` plays them natively. Pet frames carry no origin point, so `build-sprites.py` places each frame by its bottom edge, centered. Kino's "what" frames are left-aligned instead, because its bubble sits to the right of the body (`LEFT` in the script). Microyeti's body still shifts a little when its bubble shows. Each pet's canvas is padded to the slot's 10:9 shape, so large pets (Pink Bean) draw smaller rather than squashed.
 - **Adding pets.** Run `python3 mods/maple-agents/build-sprites.py <frames folder> [name]` on a folder of frames named `<animation>_<n>.png` (`move_0.png`, `what_3.png`, ...), or pass several folders to build them all. The folder name becomes the pet id ("Baby Nero" becomes `baby-nero`). For each status the script takes the first animation in its list with at least 3 frames; blocked tries what, hungry, cry, chat, angry. It needs Pillow. Each new folder under `sprites/` joins the pick.
 - **Scrollbar.** A v83-sprite scrollbar can't drag. A `ScrollHandle` can't be set to an offset, and Herdr's `Scrollbar` doesn't pair with a list that has a handle. Herdr's thumb is translucent gray whatever the theme says, and it widens on hover in three steps, so a colored bar underneath doesn't stay aligned. Keep Herdr's bar.
 - **Shared kit.** Edit `maple-chrome/maple.js`, then copy it into the other four mods.
