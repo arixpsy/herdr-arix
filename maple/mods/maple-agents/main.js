@@ -393,8 +393,12 @@ export default class Agents extends View {
       const full = byPriority || isPinned;
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       // A tile: the pet acting out the status, then the space, the tab and the status word.
-      const space = a.space_name || label(a);
       const tabTitle = more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      // Under a space header (sorted by space, not pinned) the space goes without saying:
+      // the bold line is the tab, the second line the program.
+      const grouped = !full;
+      const space = grouped ? tabTitle : a.space_name || label(a);
+      const second = grouped ? (a.program?.name || "") : tabTitle;
       return h_flex()
         .id(`ag-${a.address}`)
         .relative()
@@ -424,7 +428,7 @@ export default class Agents extends View {
           .child(image(this.sprite(a)).w(60).h(54)))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().truncate().font_family(TEXT).text_size(13).font_bold().text_color(idle ? t.muted : M.ink).child(space))
-          .child(div().truncate().font_family(TEXT).text_size(11).text_color(t.dim).child(tabTitle))
+          .child(div().truncate().font_family(TEXT).text_size(11).text_color(t.dim).child(second))
           .child(div().font_family(PIXEL).text_size(9).text_color(STATUS_INK[a.status] ?? t.dim).child(STATUS_WORD[a.status] ?? "")))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))

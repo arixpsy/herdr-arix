@@ -1,6 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { M, gradient } from "./maple.js";
 // Maple: tab labels in the sidebar's pixel font (mods/maple-chrome/fonts). The maple
 // layout has no Files/Changes panel, so their buttons are gone.
 // Windows can't use Galmuri; see TEXT in maple-chrome/maple.js.
@@ -73,17 +74,19 @@ export default class Tabs extends View {
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
     const stop = (_e, cx) => cx.stop_propagation();
-    const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+    const button = (id, label, action) => div().id(id).relative().size(26).flex_none().flex().items_center().justify_center().rounded(4).text_color("#ffffff").hover(s => s.bg("#ffffff33"))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12)
+      // Inventory-style tabs: the active one raised and white, standing on the bar's bottom line.
+      return h_flex().id(`tab-${c.id}`).relative().h(c.active ? 31 : 27).mb(c.active ? -1 : 0).px(10).gap(7).rounded_tl(4).rounded_tr(4).items_center().flex_none().text_size(12)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-        .border(1).border_color(c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover))
+        .border_1().border_b(c.active ? 0 : 1).border_color(c.active ? "#557799" : M.titleLine)
+        .bg(c.active ? "#ffffff" : "#d6dbe6").text_color(c.active ? "#222222" : "#4a5878")
+        .when(!c.active, el => el.hover(s => s.bg("#eef1f7")))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
@@ -102,10 +105,13 @@ export default class Tabs extends View {
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
-    return h_flex().size_full().min_w(0).font_family(TEXT).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
+    return h_flex().relative().size_full().min_w(0).font_family(TEXT).px(10).pl(lightsPadding).gap(3).items_center().border_b(1).border_color("#557799")
+      // The sidebar header's periwinkle band, with a white line on top.
+      .child(gradient(M.frame, M.frameDark))
+      .child(div().absolute().left(0).right(0).top(0).h(1).bg("#ffffffaa"))
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
+      .child(h_flex().id("tab-scroll").relative().flex_1().min_w(0).h_full().items_end().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))

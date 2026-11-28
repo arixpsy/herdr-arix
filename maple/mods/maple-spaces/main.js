@@ -539,6 +539,15 @@ export default class Spaces extends View {
         .border_1().border_color(M.white).bg(tone(t, w.status)))));
   }
 
+  // Size the Spaces panel to its rows, so leftover height goes to the agents list. The
+  // rows are 30px (38px as narrow-sidebar blocks); the title box and panel edges are 47px.
+  fitHeight(rows, collapsed) {
+    const px = Math.max(90, Math.min(420, 47 + rows * (collapsed ? 38 : 30)));
+    if (px === this.fitted) return;
+    this.fitted = px;
+    run("layout.resize", { id: "spaces", px });
+  }
+
   render() {
     const t = theme();
     const collapsed = narrow();
@@ -555,6 +564,7 @@ export default class Spaces extends View {
     }
     if (changed) setShared("space.colors", kept);
     const list = this.grouped(t, collapsed);
+    this.fitHeight(list.length, collapsed);
     // Bring the active space into view when it, or its place in the list, changes; a row already in view stays put.
     const active = sp.find(p => p.active)?.id;
     if (active !== this.revealed || this.activeAt !== this.revealedAt) {

@@ -6,7 +6,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, appHome, home, theme, window, shared, readTextFile, layout, run } from "herdr";
+import { exec, appHome, home, theme, window, shared, readTextFile, layout, run, setShared } from "herdr";
 import { M, PIXEL, TEXT, titleBar, gradient, scrollState, scrollArea } from "./maple.js";
 
 const PY = (name) => `${appHome()}/mods/maple-yt-controls/${name}`;
@@ -135,9 +135,10 @@ export default class YtSearch extends View {
         .child(div().text_size(12).text_color(M.pink).frames(SPIN, 90))
         .child(div().font_family(PIXEL).text_size(9).text_color(M.inkDim).child("SEARCHING...")));
     }
+    // Nothing to show: the panel folds to the search box, whose placeholder says what to do.
+    if (!this.results.length && !this.message) return div();
     if (!this.results.length) {
-      return center(div().text_center().font_family(TEXT).text_size(12).text_color(this.message ? M.red : M.inkDim)
-        .child(this.message ?? "Type a search and press Enter"));
+      return center(div().text_center().font_family(TEXT).text_size(12).text_color(M.red).child(this.message));
     }
     const rows = [
       ...(this.message ? [div().px(8).py(4).text_size(11).text_color(M.red).child(this.message)] : []),
@@ -147,6 +148,9 @@ export default class YtSearch extends View {
   }
 
   render() {
+    // Fold the panel (maple-yt-controls sizes it) unless there is something to show.
+    const expanded = this.results.length > 0 || this.searching || Boolean(this.message) || Boolean(this.starting);
+    if (shared("yt.expanded") !== expanded) setShared("yt.expanded", expanded);
     const t = theme();
     return v_flex().id("yt-search").size_full().min_h(0).text_color(M.ink)
       .child(titleBar("YOUTUBE"))

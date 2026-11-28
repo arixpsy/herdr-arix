@@ -20,6 +20,8 @@ function clock(sec) {
 }
 
 const SCREEN = "yt-screen";
+// yt-screen's height while folded: the YOUTUBE title box and the search box.
+const FOLDED = 80;
 // The sidebar's rail goes by its width, as in the other sidebar mods.
 const narrow = () => (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
@@ -69,10 +71,13 @@ export default class YtControls extends View {
   }
 
   // Keep yt-screen at 16:9 of the sidebar width, undoing any drag of its border.
+  // While nothing plays and the search shows no results, fold it to its title and search
+  // box (maple-yt-search sets shared "yt.expanded"), so the agents list gets the room.
   fitScreen() {
     if (!this.width || narrow()) return;
     const zoom = Number(settings().zoom) || 1;
-    const px = Math.round((this.width / zoom) * 9 / 16);
+    const open = shared("yt.expanded") || this.shown === "yt-video";
+    const px = open ? Math.round((this.width / zoom) * 9 / 16) : FOLDED;
     const now = findNode(layout(), SCREEN)?.size?.px;
     if (now != null && Math.abs(now - px) < 1) return;
     run("layout.resize", { id: SCREEN, px });

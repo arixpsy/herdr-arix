@@ -154,7 +154,7 @@
                 "pane": {
                   "header": {
                     "content": {
-                      "mod": "pane"
+                      "mod": "maple-pane"
                     },
                     "reveal": "always",
                     "height": 30,
