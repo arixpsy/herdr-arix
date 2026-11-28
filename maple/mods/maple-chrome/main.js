@@ -1,7 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, window, shared, setShared, updates, layout, appHome, checking } from "herdr";
-import * as fs from "fs/promises";
+import { theme, run, props, window, shared, setShared, updates, layout } from "herdr";
 import { M, PIXEL, button, gradient } from "./maple.js";
 
 function find(node, id) {
@@ -26,30 +25,7 @@ function toggleSidebar() {
 
 const stop = (el) => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation());
 
-// The terminal panes' faded picture: one of backgrounds/*.jpg, picked at random once
-// per Herdr launch (globalThis outlives mod reloads, not the app), different from last time.
-function pickBackground(cx) {
-  if (globalThis.__mapleBackground || checking()) return;
-  globalThis.__mapleBackground = true;
-  cx.spawn(async () => {
-    const dir = "mods/maple-chrome/backgrounds";
-    let names = [];
-    try { names = (await fs.readdir(`${appHome()}/${dir}`)).filter((n) => /\.(jpe?g|png)$/i.test(n)); } catch { return; }
-    const tree = JSON.parse(JSON.stringify(layout()));
-    const pane = find(tree, "main")?.content?.pane;
-    if (!pane || !names.length) return;
-    const now = pane.background?.image;
-    const pool = names.length > 1 ? names.filter((n) => `${dir}/${n}` !== now) : names;
-    pane.background = { image: `${dir}/${pool[Math.floor(Math.random() * pool.length)]}`, fit: "cover" };
-    run("layout.set", { layout: tree });
-  });
-}
-
 export default class MapleChrome extends View {
-  init(_props, cx) {
-    if (!props()?.footer) pickBackground(cx);
-  }
-
   icon(id, file, action) {
     return stop(div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(3)
       .bg("#ffffff55").border_1().border_color("#ffffff99").text_color("#2b3d5c")
