@@ -170,7 +170,11 @@
                   },
                   "radius": 6,
                   "gap": 8,
-                  "lone": true
+                  "lone": true,
+                  "background": {
+                    "image": "mods/maple-chrome/backgrounds/park.jpg",
+                    "fit": "cover"
+                  }
                 }
               }
             }
@@ -206,5 +210,6 @@
   "traffic_lights": [
     12,
     16
-  ]
+  ],
+  "terminal_opacity": 0.6
 }

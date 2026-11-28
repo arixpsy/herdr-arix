@@ -16,7 +16,7 @@ Left to right: a 380px sidebar, then the work area.
 3. **Player controls**, 92px. A glossy silver gradient (`#f4f7f7` to `#9fb7b7`) with a white line across the middle. A dark green box (`#33402f` to `#1d2a1d`, black border) holds a black "LV." plate with the play time in gold Silkscreen Bold, then the title in white. Below it are two rows. The first has play/pause and stop as 26 by 18px glossy blue buttons, then "EXP" and the seek gauge, labelled like `[42.10%]`. The second has mute, then "MP" and the volume gauge, labelled like `70 / 100`. The gauges are black-edged and 14px tall with faint ticks every 10%: EXP fills `#eeff00` to `#99dd00`, MP fills `#33ccff` to `#0066ee`.
 4. **Footer**, 69px, the same silver gradient. It has three glossy buttons: SETTINGS (blue), + MACHINE (blue) and COMMANDS (red, opens the command palette). SETTINGS shows "SETTINGS ●" while an update is waiting.
 
-**Work area.** A 42px tab bar and a 28px status bar, both in Galmuri11 Spaced, with the tab text at 12px and the status text at 11px. The tab bar has no Files or Changes buttons. Between them, panes sit on the periwinkle canvas (`#9fb2d2`) with 8px padding and gaps, a 1px `#557799` border and 6px corners, and Herdr's `pane` header. The focused pane looks the same as the others. Terminals use the `maple` theme: background `#fbfaf3`, text `#2e2c25`, cursor `#cc5588`.
+**Work area.** A 42px tab bar and a 28px status bar, both in Galmuri11 Spaced, with the tab text at 12px and the status text at 11px. The tab bar has no Files or Changes buttons. Between them, panes sit on the periwinkle canvas (`#9fb2d2`) with 8px padding and gaps, a 1px `#557799` border and 6px corners, and Herdr's `pane` header. The focused pane looks the same as the others. Terminals use the `maple` theme: background `#fbfaf3`, text `#2e2c25`, cursor `#cc5588`. They are 60% opaque (`terminal_opacity: 0.6`), so a MapleStory-style background picture shows through each pane, faded. The picture is one of seven in `maple-chrome/backgrounds/`: park, outdoor garden, school backyard, street, indoor garden, mystic forest and inside subway.
 
 Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has something to scroll.
 
@@ -35,6 +35,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
   - Spaces become full-width 34px colored letter blocks. A small dot sits on the corner when an agent in that space is blocked or done.
   - Agents become 52 by 48px pet slots with the space's letter tag in the top-left corner. Hovering shows space, tab and status.
   - The YouTube panel hides, and the controls shrink to play/pause, stop and the two gauges. The panel comes back when the sidebar widens again, within about half a second.
+- **Background.** Each time Herdr starts, the header mod picks one of the pictures in `maple-chrome/backgrounds/` at random, never the one used last time, and writes it into the pane frame with `layout.set`. Reloading a mod doesn't pick again. Any `.jpg` or `.png` added to that folder joins the pool.
 - **YouTube.**
   - Enter or the SEARCH button searches YouTube; a URL plays at once. While a video starts, its row shows a filling EXP gauge and "LOADING".
   - The seek and volume gauges drag. Videos always play in the sidebar.
@@ -80,6 +81,7 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - **Shared kit.** Edit `maple-chrome/maple.js`, then copy it into the other four mods.
 - **Narrow sidebar.** The sidebar mods decide "narrow" by the `sidebar` node's width (under 160px), not by a flag.
 - **YouTube player.** It needs `yt-dlp` and `mpv` on PATH. mpv draws Kitty graphics into the `yt-video` terminal. When that terminal ends, Herdr drops the `yt-video` block and the search shows again.
+- **Background pick.** It runs once per app launch: `globalThis` survives mod reloads but not a restart. The pane frame's `background` takes `{image, fit}` like any node, and `terminal_opacity` below 1 is what lets it show through. Below 0.6 the theme's dim gray text gets hard to read over busy pictures.
 - **Clone metadata.** The `cloned_from` entries in the mods' `mod.json` name the author's own earlier copies (`ayre-*`). They are only metadata.
 - **Windows.** Herdr's renderer on Windows can't use Galmuri11 Spaced: it falls back to the UI font (Arial) whether the font loads from the mod folder or is installed in Windows, and renaming the family or cutting the file down doesn't help. `TEXT` in `maple.js` (and in `maple-tabs` and `maple-status`) is therefore DotGothic16 when `window().platform` is `windows`. DotGothic16 has no bold, so Herdr draws the bold agent names with a synthesized bold.
 
@@ -91,3 +93,4 @@ Scrollbars are Herdr's own gray bar. A list leaves 16px for it only while it has
 - Resizing the sidebar below 160px turns spaces into letter blocks and agents into pet slots, and hides the YouTube panel. Widening it brings everything back.
 - Searching "lofi" lists results with thumbnails, and clicking one plays it in the sidebar. The EXP gauge then advances and dragging it seeks.
 - The header badge matches `herdr-app --version`.
+- A background picture shows faded behind every terminal pane, and a Herdr restart usually shows a different one.
