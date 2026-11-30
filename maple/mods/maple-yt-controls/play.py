@@ -9,7 +9,7 @@ terminal's address; maple-yt-search shows the terminal in the yt-video block.
 If every stream fails, the last mpv errors go to ~/.cache/ytplayer/error.txt.
 Run it with python -B: a __pycache__ folder written here would reload the mod.
 """
-import json, os, re, subprocess, sys, tempfile, time
+import base64, fcntl, json, os, random, re, struct, subprocess, sys, tempfile, termios, threading, time
 
 sys.dont_write_bytecode = True
 from mpvctl import IPC, ask
@@ -30,6 +30,87 @@ FORMATS = [
 
 if sys.platform == "darwin":
     os.environ["PATH"] = "/opt/homebrew/bin" + os.pathsep + os.environ.get("PATH", "")
+
+
+LOADER = os.path.join(HERE, "loader")
+LOCK = threading.Lock()
+FIRST_FRAME = threading.Event()
+LOADER_GONE = threading.Event()
+
+
+def cell_aspect():
+    """A cell's height over its width, from the terminal's pixel size (2 if unknown)."""
+    try:
+        rows, cols, xpx, ypx = struct.unpack("HHHH", fcntl.ioctl(1, termios.TIOCGWINSZ, b"\0" * 8))
+        return (ypx / rows) / (xpx / cols) if xpx and ypx else 2
+    except OSError:
+        return 2
+
+
+def loader():
+    """Until mpv's first frame: a random pet running, centered, over an EXP-style bar.
+
+    The pet's PNG frames (from maple-agents' working.webp) go to the terminal once as
+    images 100+; each tick places the next and removes the last placement.
+    """
+    out = sys.stdout.buffer
+    out.write(b"\x1b[?25l\x1b[2J")
+    pets = sorted(os.listdir(LOADER)) if os.path.isdir(LOADER) else []
+    frames = []
+    if pets:
+        d = os.path.join(LOADER, random.choice(pets))
+        names = sorted(os.listdir(d), key=lambda n: int(n.split(".")[0]))
+        for i, name in enumerate(names):
+            data = base64.b64encode(open(os.path.join(d, name), "rb").read())
+            chunks = [data[j:j + 4096] for j in range(0, len(data), 4096)]
+            for j, c in enumerate(chunks):
+                head = (b"a=t,f=100,i=%d,q=2," % (100 + i) if j == 0 else b"") + b"m=%d" % (j < len(chunks) - 1)
+                out.write(b"\x1b_G" + head + b";" + c + b"\x1b\\")
+        frames = list(range(100, 100 + len(names)))
+    pet_rows, bar_w, tick, last, shown = 6, 22, 0, None, None
+    while not FIRST_FRAME.is_set():
+        cols, rows = os.get_terminal_size()
+        pet_cols = round(pet_rows * cell_aspect() * 80 / 72)
+        top = max(0, (rows - pet_rows - 3) // 2)
+        dots = "." * (tick // 3 % 4)
+        word = f"LOADING{dots:<3}"
+        # A block of EXP light sweeping along a dark gauge, back and forth.
+        span = bar_w - 6
+        at = tick % (2 * span)
+        at = at if at < span else 2 * span - at
+        bar = "".join("\u2588" if at <= k < at + 6 else "\u2591" for k in range(bar_w))
+        # A full clear (ED 2) deletes the pet's images too, so a resize erases line by
+        # line and drops the old placement; otherwise just the two text rows are rewritten.
+        size = (cols, rows)
+        buf = "\x1b[?25l"
+        if size != shown:
+            buf += "".join(f"\x1b[{r + 1};1H\x1b[2K" for r in range(rows))
+            if last is not None:
+                buf += f"\x1b_Ga=d,d=i,i={last},p=1,q=2\x1b\\"
+            last, shown = None, size
+        buf += f"\x1b[{top + pet_rows + 2};1H\x1b[2K\x1b[{top + pet_rows + 3};1H\x1b[2K"
+        buf += f"\x1b[{top + pet_rows + 2};{max(1, (cols - len(word)) // 2 + 1)}H\x1b[1;38;2;238;255;0m{word}\x1b[0m"
+        buf += f"\x1b[{top + pet_rows + 3};{max(1, (cols - bar_w) // 2 + 1)}H\x1b[38;2;153;221;0;48;2;29;42;29m{bar}\x1b[0m"
+        with LOCK:
+            if FIRST_FRAME.is_set():
+                break
+            out.write(buf.encode())
+            if frames:
+                img = frames[tick % len(frames)]
+                out.write(f"\x1b[{top + 1};{max(1, (cols - pet_cols) // 2 + 1)}H".encode())
+                out.write(b"\x1b_Ga=p,i=%d,p=1,C=1,q=2,c=%d,r=%d\x1b\\" % (img, pet_cols, pet_rows))
+                if last is not None and last != img:
+                    out.write(b"\x1b_Ga=d,d=i,i=%d,p=1,q=2\x1b\\" % last)
+                last = img
+            out.flush()
+        tick += 1
+        time.sleep(0.14)
+    with LOCK:
+        for img in frames:
+            out.write(b"\x1b_Ga=d,d=I,i=%d,q=2\x1b\\" % img)
+        out.write(b"\x1b[2J\x1b[H")
+        out.flush()
+    LOADER_GONE.set()
 
 
 def show_frames(proc):
@@ -67,8 +148,13 @@ def show_frames(proc):
                 parts.append(b"\x1b_Ga=d,d=I,i=%d,q=2\x1b\\" % (3 - cur))
         buf = buf[end:]
         if parts:
-            out.write(b"".join(parts))
-            out.flush()
+            # The first frame ends the loader; it clears its pet and words first.
+            if not FIRST_FRAME.is_set():
+                FIRST_FRAME.set()
+                LOADER_GONE.wait(1)
+            with LOCK:
+                out.write(b"".join(parts))
+                out.flush()
 
 
 def mpv(mode, fmt, url):
@@ -94,8 +180,7 @@ def mpv(mode, fmt, url):
 
 def run(url, mode):
     if mode == "sidebar":
-        sys.stdout.write("\x1b[2J\x1b[?25l\x1b[H Loading video\u2026")
-        sys.stdout.flush()
+        threading.Thread(target=loader, daemon=True).start()
     for fmt in FORMATS:
         # mpv exits 2 when the video failed to load.
         if mpv(mode, fmt.format(h=HEIGHT.get(mode, 480)), url) != 2:
