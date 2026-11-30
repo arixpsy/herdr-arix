@@ -183,6 +183,16 @@
           "gap": 8
         },
         {
+          "id": "pipelines",
+          "type": "block",
+          "content": {
+            "mod": "maple-pipelines"
+          },
+          "size": {
+            "px": 30
+          }
+        },
+        {
           "id": "status",
           "type": "block",
           "content": {

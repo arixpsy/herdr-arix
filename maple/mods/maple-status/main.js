@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking } from "herdr";
+import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking, focused, terminals } from "herdr";
 import * as fs from "fs/promises";
 import { button, panelTheme } from "./maple.js";
 // Maple: the sidebar's spaced pixel font (mods/maple-chrome/fonts).
@@ -23,6 +23,8 @@ function find(node, id) {
 }
 
 const backgroundOn = () => shared("maple.background")?.on !== false;
+// The CI/CD ON/OFF button: whether the pipelines strip may show at all (shared, kept across restarts).
+const pipelinesOn = () => shared("maple.pipelines")?.on !== false;
 const currentImage = () => find(layout(), "main")?.content?.pane?.background?.image ?? null;
 
 // Put `image` behind the panes, or take the picture away with null.
@@ -83,6 +85,15 @@ export default class WorkspaceStatus extends View {
     if (currentImage() !== image) setBackground(image);
   }
 
+  // The pipelines strip (maple-pipelines) shows while CI/CD is ON. It is toggled here because a
+  // hidden block isn't drawn and couldn't show itself again.
+  syncPipelines() {
+    if (checking()) return;
+    const want = pipelinesOn();
+    const node = find(layout(), "pipelines");
+    if (node && Boolean(node.hidden) === want) run(want ? "layout.show" : "layout.hide", { id: "pipelines" });
+  }
+
   // SHUFFLE: a new picture for the active tab.
   shuffle(tabId) {
     if (!this.names.length || !tabId) return;
@@ -114,6 +125,7 @@ export default class WorkspaceStatus extends View {
     const space = spaces().find(s => s.active);
     const tabId = space?.tabs?.find((tb) => tb.active)?.id ?? null;
     this.syncBackground(tabId);
+    this.syncPipelines();
     const list = agents();
     const needs = list.filter(a => a.status === "blocked").length;
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
@@ -123,6 +135,12 @@ export default class WorkspaceStatus extends View {
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
+      // CI/CD ON/OFF for the pipelines strip, a divider, then the background buttons.
+      .child(button("ci-toggle", pipelinesOn() ? "CI/CD ON" : "CI/CD OFF", { h: 18, w: 78 })
+        .when(!pipelinesOn(), (el) => el.opacity(0.6))
+        .tooltip(pipelinesOn() ? "Hide the pipelines strip" : "Show the pipelines strip")
+        .on_click(() => setShared("maple.pipelines", { on: !pipelinesOn() })))
+      .child(div().flex_none().w(1).h(16).bg("#7f93b8"))
       .child(h_flex().gap(4).items_center()
         .child(button("bg-toggle", backgroundOn() ? "BG ON" : "BG OFF", { h: 18, w: 58 })
           .when(!backgroundOn(), (el) => el.opacity(0.6))

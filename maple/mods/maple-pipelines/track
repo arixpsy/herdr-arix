@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Show a GitLab pipeline in Herdr's pipelines strip while this terminal's session is focused.
+
+    track                      the latest pipeline of the repo in the current folder
+    track <project>            the latest pipeline of a project (ID or path, e.g. 98572 or
+                               wog/lta/aidp/dpp/wotm/booking_be)
+    track <project> <pipeline> one pipeline by its ID (the number in .../pipelines/<ID>)
+    track <project> @<ref>     the latest pipeline on a branch or tag, e.g. @main
+    track <pipeline URL>       one pipeline from its GitLab link (.../-/pipelines/<ID>)
+    track --remove <project>   stop showing a project
+    track --clear              stop showing everything
+    track --list               print what this terminal tracks
+
+It writes the label maple.pipelines on this terminal ($HC_TERMINAL_ID), as entries
+"<project>[:<pipeline>|@<ref>]" joined by commas. The strip (maple-pipelines) reads the
+focused terminal's label. Run it from inside the Herdr terminal of the session.
+"""
+import json, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+KEY = "maple.pipelines"
+
+
+def hc(*args):
+    return subprocess.run(["hc", *args], capture_output=True, text=True)
+
+
+def current_entries(term):
+    r = hc("get", term, "--json")
+    if r.returncode != 0:
+        sys.exit(f"track: can't read terminal {term}: {r.stderr.strip()}")
+    value = (json.loads(r.stdout).get("labels") or {}).get(KEY, "")
+    return [e for e in value.split(",") if e]
+
+
+def save(term, entries):
+    r = hc("label", term, f"{KEY}={','.join(entries)}")
+    if r.returncode != 0:
+        sys.exit(f"track: can't label {term}: {r.stderr.strip()}")
+
+
+def repo_project():
+    """The GitLab project path of the repo in the current folder, from its origin remote."""
+    r = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    url = r.stdout.strip()
+    m = re.match(r"^(?:git@[^:]+:|https?://[^/]+/)(.+?)(?:\.git)?$", url)
+    if r.returncode != 0 or not m:
+        sys.exit("track: not in a git repo with an origin remote; name the project")
+    return m.group(1)
+
+
+def project_of(entry):
+    return re.split(r"[:@]", entry, 1)[0]
+
+
+def main():
+    term = os.environ.get("HC_TERMINAL_ID")
+    if not term:
+        sys.exit("track: HC_TERMINAL_ID is not set; run this inside a Herdr terminal")
+    args = sys.argv[1:]
+    entries = current_entries(term)
+
+    if args[:1] == ["--list"]:
+        print("\n".join(entries) or "(nothing tracked)")
+        return
+    if args[:1] == ["--clear"]:
+        save(term, [])
+        print("track: cleared")
+        return
+    if args[:1] == ["--remove"]:
+        if len(args) < 2:
+            sys.exit("track: --remove needs a project")
+        entries = [e for e in entries if project_of(e) != args[1]]
+        save(term, entries)
+        print(f"track: removed {args[1]}")
+        return
+
+    url = re.match(r"^https?://[^/]+/(.+?)/-/pipelines/(\d+)", args[0]) if args else None
+    if url:
+        project, which = url.group(1), url.group(2)
+    else:
+        project = args[0] if args else repo_project()
+        which = args[1] if len(args) > 1 else ""
+    if which and not (which.isdigit() or which.startswith("@")):
+        sys.exit("track: the second argument is a pipeline ID or @<ref>")
+    entry = project + (which if which.startswith("@") else f":{which}" if which else "")
+    entries = [e for e in entries if project_of(e) != project] + [entry]
+    save(term, entries)
+    print(f"track: {term} now shows {', '.join(entries)}")
+
+
+if __name__ == "__main__":
+    main()
