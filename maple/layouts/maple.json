@@ -183,6 +183,17 @@
           "gap": 8
         },
         {
+          "id": "mrs",
+          "type": "block",
+          "content": {
+            "mod": "maple-mrs"
+          },
+          "size": {
+            "px": 30
+          },
+          "min": 30
+        },
+        {
           "id": "pipelines",
           "type": "block",
           "content": {

@@ -9,14 +9,11 @@
 // Click a segment to expand it into stages and job tiles, with PLAY for manual jobs and
 // RETRY for failed ones (each asks SURE? first).
 
-import { View, div, svg } from "gpui-kit";
+import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, window, checking, focused, terminals, run, settings } from "herdr";
-import { M, PIXEL, TEXT, gradient, button } from "./maple.js";
+import { exec, window, checking, focused, terminals, run, layout } from "herdr";
+import { M, PIXEL, TEXT, gradient, button, statusIcon, notice, stripBackdrop } from "./maple.js";
 const HINT = "No pipeline tracked in this session. Ask it to track one (herdr-track), or run herdr-track in its folder.";
-// About one character of Galmuri11 Spaced at 11px, and how long each one-character step shows.
-const NOTICE_CHAR_PX = 7;
-const NOTICE_STEP_MS = 90;
 
 const KEY = "maple.pipelines";
 // The strip's height folded and with a pipeline expanded, and a stage column's width.
@@ -27,17 +24,6 @@ const STAGE_W = 220;
 const ORDER = ["failed", "running", "pending", "created", "preparing", "waiting_for_resource", "scheduled", "manual", "canceled", "skipped", "success"];
 const worst = (statuses) => ORDER.find((st) => statuses.includes(st)) ?? statuses[0];
 
-// A small round status mark, in GitLab's meanings and the status bar's colors.
-function statusIcon(status) {
-  const ring = (bg, mark, color = "#ffffff") => div().flex_none().size(14).rounded_full().bg(bg).flex().items_center().justify_center()
-    .font_family(PIXEL).text_size(7).text_color(color).child(mark);
-  if (status === "running") return svg("mods/workspace-chrome/spinner.svg").size(13).flex_none().text_color("#2a62c9").spin(900);
-  if (status === "success") return ring("#3d9a4a", "✓");
-  if (status === "failed") return ring("#dd1111", "×");
-  if (status === "manual") return ring("#e07a00", "▶");
-  if (status === "canceled" || status === "skipped") return ring("#9aa3ad", "–");
-  return ring("#d6dbe6", "•", "#6d7680");
-}
 // Poll rate: sooner as a running pipeline nears its end, so the finish shows quickly
 // without polling hard through the long middle. Waiting with no jobs counted: WAITING.
 // Nothing running: IDLE.
@@ -64,6 +50,12 @@ const WORD = {
   running: "RUN", pending: "WAIT", created: "WAIT", preparing: "WAIT", waiting_for_resource: "WAIT",
   scheduled: "SCHED", success: "PASS", failed: "FAIL", canceled: "STOP", skipped: "SKIP", manual: "MANUAL",
 };
+
+// The strip's current height in the layout (it survives reloads and session switches; the view's memory doesn't).
+function layoutHeight(id) {
+  const walk = (n) => n?.id === id ? n : (n?.children ?? []).map(walk).find(Boolean);
+  return walk(layout())?.size?.px;
+}
 
 async function api(path) {
   const r = await exec("glab", ["api", path], { timeout: 20000 });
@@ -170,7 +162,7 @@ export default class Pipelines extends View {
       .on_hover((on, cx) => { this.hover = on ? id : this.hover === id ? null : this.hover; cx.notify(); })
       .tooltip(pl ? `${name} · pipeline #${pl.iid ?? pl.id} · ${status} · ${pl.ref} · ${ago(pl.updated_at ?? pl.created_at)} ago\nClick to show its stages and jobs` : s.error ?? (s.pipeline === null ? `${name}: no pipeline found` : `${name}: loading`))
       .on_click((_ev, cx) => this.toggle(e, cx))
-      .child(div().flex_none().max_w(84).truncate().font_family(PIXEL).font_bold().text_size(8).text_color("#ffffff").child(name.toUpperCase()))
+      .child(div().flex_none().font_family(PIXEL).font_bold().text_size(8).text_color("#ffffff").child(name.toUpperCase()))
       .child(div().relative().flex_1().min_w(40).h(14).bg(M.gaugeBack).border_1().border_color("#000000").overflow_hidden()
         .child(div().absolute().left(0).top(0).bottom(0).w(`${Math.max(0, Math.min(1, at)) * 100}%`).overflow_hidden()
           .child(gradient(fill[0], fill[1], 90))
@@ -186,7 +178,6 @@ export default class Pipelines extends View {
   toggle(e, cx) {
     this.expanded = this.expanded === e.key ? null : e.key;
     this.confirm = null;
-    run("layout.resize", { id: "pipelines", px: this.expanded ? EXPANDED : COLLAPSED });
     if (this.expanded) cx.spawn(async (cx) => { await this.fetch(e); cx.notify(); });
     cx.notify();
   }
@@ -270,41 +261,25 @@ export default class Pipelines extends View {
               .children(st.jobs.map((j) => this.jobTile(e, j, cx)))))));
   }
 
-  // A message crossing the strip from its right edge to off its left, one character a
-  // frame, like the game's scrolling notice bar. Native frames: no timer redraws.
-  notice(text) {
-    const width = this.noticeWidth ?? 0;
-    const pad = Math.max(1, Math.ceil(width / NOTICE_CHAR_PX));
-    const line = "\u00a0".repeat(pad) + text.replaceAll(" ", "\u00a0");
-    const frames = Array.from({ length: pad + text.length }, (_, k) => line.slice(k));
-    return div().id("notice").relative().flex_1().min_w(0).h_full().overflow_hidden().flex().items_center()
-      .on_size_change((size, cx) => {
-        const w = size.width / (settings()?.zoom || 1); // window px, at the app's zoom
-        if (Math.abs(w - width) > NOTICE_CHAR_PX) { this.noticeWidth = w; cx.notify(); }
-      })
-      .child(div().id(`notice-text-${pad}`).whitespace_nowrap().font_family(TEXT).text_size(11).text_color("#c8d0c8")
-        .when(width > 0, (el) => el.frames(frames, NOTICE_STEP_MS)));
-  }
-
   render(cx) {
     const entries = tracked();
     this.sync(entries, cx);
     const open = entries.find((e) => e.key === this.expanded);
-    if (this.expanded && !open) {
-      // The expanded pipeline is no longer tracked (or another session took focus): fold.
-      this.expanded = null;
-      run("layout.resize", { id: "pipelines", px: COLLAPSED });
-    }
+    // The expanded pipeline is no longer tracked (or another session took focus): fold. The
+    // height follows from what shows, checked against the layout on every render.
+    if (this.expanded && !open) this.expanded = null;
+    const px = this.expanded ? EXPANDED : COLLAPSED;
+    if (!checking() && layoutHeight("pipelines") !== px) run("layout.resize", { id: "pipelines", px });
     return v_flex().id("pipelines").relative().size_full().min_w(0)
       .border_t(1).border_color("#000000")
-      // The status bar's dark green gauge box.
-      .child(gradient(M.gaugeTop, M.gaugeBack))
+      // The terminals' dark gray.
+      .child(stripBackdrop())
       .child(h_flex().relative().flex_none().h(COLLAPSED - 1).min_w(0).px(4).py(4).gap(2).items_center()
-        .child(h_flex().relative().flex_none().h_full().px(6).mr(2).items_center().rounded(3).bg("#111111")
+        .child(h_flex().relative().flex_none().h_full().w(44).justify_center().mr(2).items_center().rounded(3).bg("#111111")
           .child(div().font_family(PIXEL).font_bold().text_size(8).text_color("#ffcc00").child("CI/CD")))
         .children(entries.map((e) => this.segment(e)))
         // Nothing tracked: say how to track, in the gauge's place.
-        .when(!entries.length, (el) => el.child(this.notice(HINT))))
+        .when(!entries.length, (el) => el.child(notice(this, HINT))))
       .when(Boolean(open), (el) => el.child(this.detail(open, cx)));
   }
 }

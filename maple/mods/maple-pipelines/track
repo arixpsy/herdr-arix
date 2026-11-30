@@ -11,6 +11,9 @@
     track --clear              stop showing everything
     track --list               print what this terminal tracks
 
+Merge requests and pull requests go in their own strip: use herdr-track-mr (a merge
+request or pull request link given here is handed to it).
+
 It writes the label maple.pipelines on this terminal ($HC_TERMINAL_ID), as entries
 "<project>[:<pipeline>|@<ref>]" joined by commas. The strip (maple-pipelines) reads the
 focused terminal's label. Run it from inside the Herdr terminal of the session.
@@ -50,7 +53,7 @@ def repo_project():
 
 
 def project_of(entry):
-    return re.split(r"[:@]", entry, 1)[0]
+    return re.split(r"[:@]", entry, maxsplit=1)[0]
 
 
 def main():
@@ -58,6 +61,9 @@ def main():
     if not term:
         sys.exit("track: HC_TERMINAL_ID is not set; run this inside a Herdr terminal")
     args = sys.argv[1:]
+    if args[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return
     entries = current_entries(term)
 
     if args[:1] == ["--list"]:
@@ -75,6 +81,8 @@ def main():
         print(f"track: removed {args[1]}")
         return
 
+    if args and re.match(r"^https?://\S+/(-/merge_requests|pull)/\d+", args[0]):
+        os.execvp("herdr-track-mr", ["herdr-track-mr", *args])
     url = re.match(r"^https?://[^/]+/(.+?)/-/pipelines/(\d+)", args[0]) if args else None
     if url:
         project, which = url.group(1), url.group(2)

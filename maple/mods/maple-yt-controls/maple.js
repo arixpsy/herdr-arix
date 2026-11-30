@@ -3,9 +3,9 @@
 // Colors are sampled from the v83 UI.wz sprites: the Character Stat and Item
 // Inventory windows, the status bar, its HP/MP/EXP gauges and the OK button.
 
-import { div, PathBuilder, Background } from "gpui-kit";
+import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { window as herdrWindow, theme } from "herdr";
+import { window as herdrWindow, theme, settings } from "herdr";
 
 export const M = {
   frame: "#9fb2d2",     // window frame, periwinkle
@@ -120,4 +120,46 @@ export function scrollArea(id, st, count, area) {
   return v_flex().flex_1().min_h(0).when(scrolls, (el) => el.pr(3))
     .child(area.id(id).flex_1().min_w(0).min_h(0).when(scrolls, (el) => el.pr(16)).overflow_y_scrollbar().mode("always").track_scroll(h)
       .on_scroll_wheel((_e, cx) => cx.notify()));
+}
+
+// ---- the bottom strips (maple-pipelines, maple-mrs)
+
+/** A small round status mark in GitLab's meanings: success, failed, running, manual, canceled/skipped, else waiting. */
+export function statusIcon(status) {
+  const ring = (bg, mark, color = "#ffffff") => div().flex_none().size(14).rounded_full().bg(bg).flex().items_center().justify_center()
+    .font_family(PIXEL).text_size(7).text_color(color).child(mark);
+  if (status === "running") return svg("mods/workspace-chrome/spinner.svg").size(13).flex_none().text_color("#2a62c9").spin(900);
+  if (status === "success") return ring("#3d9a4a", "\u2713");
+  if (status === "failed") return ring("#dd1111", "\u00d7");
+  if (status === "manual") return ring("#e07a00", "\u25b6");
+  if (status === "canceled" || status === "skipped") return ring("#9aa3ad", "\u2013");
+  return ring("#d6dbe6", "\u2022", "#6d7680");
+}
+
+/** The bottom strips' backdrop (maple-mrs, maple-pipelines): the terminals' dark gray. */
+export function stripBackdrop() {
+  return div().absolute().top(0).left(0).size_full().bg("#2b2d33");
+}
+
+// About one character of Galmuri11 Spaced at 11px, and how long each one-character step shows.
+const NOTICE_CHAR_PX = 7;
+const NOTICE_STEP_MS = 90;
+
+/**
+ * `text` crossing its box from the right edge to off the left, one character a frame, like
+ * the game's scrolling notice bar. Native frames, so no timer redraws. `view` keeps the
+ * measured width (as `noticeWidth`) and is re-rendered when it changes.
+ */
+export function notice(view, text) {
+  const width = view.noticeWidth ?? 0;
+  const pad = Math.max(1, Math.ceil(width / NOTICE_CHAR_PX));
+  const line = "\u00a0".repeat(pad) + text.replaceAll(" ", "\u00a0");
+  const frames = Array.from({ length: pad + text.length }, (_, k) => line.slice(k));
+  return div().id("notice").relative().flex_1().min_w(0).h_full().overflow_hidden().flex().items_center()
+    .on_size_change((size, cx) => {
+      const w = size.width / (settings()?.zoom || 1); // window px, at the app's zoom
+      if (Math.abs(w - width) > NOTICE_CHAR_PX) { view.noticeWidth = w; cx.notify(); }
+    })
+    .child(div().id(`notice-text-${pad}`).whitespace_nowrap().font_family(TEXT).text_size(11).text_color("#c8d0c8")
+      .when(width > 0, (el) => el.frames(frames, NOTICE_STEP_MS)));
 }

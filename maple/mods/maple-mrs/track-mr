@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Show a GitLab merge request or GitHub pull request in Herdr's MR strip while this
+terminal's session is focused.
+
+    track-mr                       the MR/PR of the current branch, in the repo in this folder
+    track-mr <MR or PR URL>        .../-/merge_requests/<iid> or github.com/<owner>/<repo>/pull/<n>
+    track-mr <project> <iid>       a GitLab MR by project (ID or path) and its number
+    track-mr !<iid>                a GitLab MR of the repo in this folder
+    track-mr #<n>                  a GitHub PR of the repo in this folder
+    track-mr --remove <URL|entry>  stop showing one
+    track-mr --clear               stop showing everything
+    track-mr --list                print what this terminal tracks
+
+It writes the label maple.mrs on this terminal ($HC_TERMINAL_ID), as entries
+"gl:<project>!<iid>" or "gh:<owner>/<repo>#<n>" joined by commas. The strip (maple-mrs)
+reads the focused terminal's label. Run it from inside the Herdr terminal of the session.
+"""
+import json, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+KEY = "maple.mrs"
+GITLAB_URL = re.compile(r"^https?://[^/]+/(.+?)/-/merge_requests/(\d+)")
+GITHUB_URL = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/pull/(\d+)")
+
+
+def run(*args):
+    return subprocess.run(list(args), capture_output=True, text=True)
+
+
+def current_entries(term):
+    r = run("hc", "get", term, "--json")
+    if r.returncode != 0:
+        sys.exit(f"track-mr: can't read terminal {term}: {r.stderr.strip()}")
+    value = (json.loads(r.stdout).get("labels") or {}).get(KEY, "")
+    return [e for e in value.split(",") if e]
+
+
+def save(term, entries):
+    r = run("hc", "label", term, f"{KEY}={','.join(entries)}")
+    if r.returncode != 0:
+        sys.exit(f"track-mr: can't label {term}: {r.stderr.strip()}")
+
+
+def origin():
+    """(host, path) of the repo in the current folder's origin remote."""
+    r = run("git", "remote", "get-url", "origin")
+    m = re.match(r"^(?:git@([^:]+):|https?://([^/]+)/)(.+?)(?:\.git)?$", r.stdout.strip())
+    if r.returncode != 0 or not m:
+        sys.exit("track-mr: not in a git repo with an origin remote; give a URL")
+    return (m.group(1) or m.group(2)), m.group(3)
+
+
+def from_url(url):
+    m = GITHUB_URL.match(url)
+    if m:
+        return f"gh:{m.group(1)}#{m.group(2)}"
+    m = GITLAB_URL.match(url)
+    if m:
+        return f"gl:{m.group(1)}!{m.group(2)}"
+    return None
+
+
+def current_branch_entry():
+    host, path = origin()
+    if host == "github.com":
+        r = run("gh", "pr", "view", "--json", "url")
+    else:
+        r = run("glab", "mr", "view", "--output", "json")
+        if r.returncode == 0:
+            r.stdout = json.dumps({"url": json.loads(r.stdout).get("web_url", "")})
+    if r.returncode != 0:
+        sys.exit(f"track-mr: no MR/PR for this branch ({(r.stderr or r.stdout).strip().splitlines()[-1:] or ['?']})")
+    entry = from_url(json.loads(r.stdout).get("url", ""))
+    if not entry:
+        sys.exit("track-mr: couldn't read the MR/PR link")
+    return entry
+
+
+def entry_of(args):
+    if not args:
+        return current_branch_entry()
+    a = args[0]
+    if a.startswith("http"):
+        entry = from_url(a)
+        if not entry:
+            sys.exit("track-mr: not a merge request or pull request link")
+        return entry
+    if re.fullmatch(r"!\d+", a):
+        return f"gl:{origin()[1]}{a}"
+    if re.fullmatch(r"#\d+", a):
+        return f"gh:{origin()[1]}{a}"
+    if len(args) > 1 and args[1].lstrip("!").isdigit():
+        return f"gl:{a}!{args[1].lstrip('!')}"
+    sys.exit(__doc__)
+
+
+def main():
+    term = os.environ.get("HC_TERMINAL_ID")
+    if not term:
+        sys.exit("track-mr: HC_TERMINAL_ID is not set; run this inside a Herdr terminal")
+    args = sys.argv[1:]
+    if args[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return
+    entries = current_entries(term)
+    if args[:1] == ["--list"]:
+        print("\n".join(entries) or "(nothing tracked)")
+        return
+    if args[:1] == ["--clear"]:
+        save(term, [])
+        print("track-mr: cleared")
+        return
+    if args[:1] == ["--remove"]:
+        if len(args) < 2:
+            sys.exit("track-mr: --remove needs a URL or an entry")
+        gone = from_url(args[1]) or args[1]
+        save(term, [e for e in entries if e != gone])
+        print(f"track-mr: removed {gone}")
+        return
+    entry = entry_of(args)
+    entries = [e for e in entries if e != entry] + [entry]
+    save(term, entries)
+    print(f"track-mr: {term} now shows {', '.join(entries)}")
+
+
+if __name__ == "__main__":
+    main()
