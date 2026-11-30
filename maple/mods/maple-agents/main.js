@@ -14,6 +14,14 @@ import { appHome } from "herdr";
 const SPRITE_STATUS = { working: "working", blocked: "blocked", done: "done", idle: "idle" };
 const STATUS_WORD = { working: "RUNNING", blocked: "NEEDS YOU", done: "DONE", idle: "IDLE" };
 const STATUS_INK = { working: "#5c8a00", blocked: "#dd1111", done: "#0b78e3", idle: "#8a8676" };
+// Done and needs-you are news: their word sits on a filled plate (white on the status color)
+// and a done tile is tinted blue; running and idle stay plain colored words.
+const DONE_TILE = "#e3efff";
+function statusWord(status, size, t) {
+  const word = div().font_family(PIXEL).text_size(size).child(STATUS_WORD[status] ?? "");
+  if (status !== "done" && status !== "blocked") return word.text_color(STATUS_INK[status] ?? t.dim);
+  return h_flex().child(word.px(4).rounded(2).bg(STATUS_INK[status]).text_color("#ffffff"));
+}
 function hash(s) {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619);
@@ -250,7 +258,7 @@ export default class Agents extends View {
           .child(image(this.sprite({ address: k.address, status: st })).w(40).h(36)))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().truncate().font_family(TEXT).text_size(11).text_color(on ? M.ink : t.muted).child(k.name || k.template || k.program?.name || k.address))
-          .child(div().font_family(PIXEL).text_size(8).text_color(STATUS_INK[st] ?? t.dim).child(STATUS_WORD[st] ?? ""))));
+          .child(statusWord(st, 8, t))));
   }
 
   render(cx) {
@@ -399,6 +407,7 @@ export default class Agents extends View {
       const grouped = !full;
       const space = grouped ? tabTitle : a.space_name || label(a);
       const second = grouped ? (a.program?.name || "") : tabTitle;
+      const done = a.status === "done";
       return h_flex()
         .id(`ag-${a.address}`)
         .relative()
@@ -409,9 +418,9 @@ export default class Agents extends View {
         .pr(8)
         .gap(10)
         .items_center()
-        .bg(a.focused ? t.selected : "#f8f6ec")
+        .bg(a.focused ? t.selected : done ? DONE_TILE : "#f8f6ec")
         .border_1()
-        .border_color(M.grid)
+        .border_color(done ? STATUS_INK.done : M.grid)
         .rounded(3)
         // Focused: white with the OK button's blue outline, like a selected item slot.
         .when(a.focused, (el) => el.border_2().border_color("#2a62c9"))
@@ -429,7 +438,7 @@ export default class Agents extends View {
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().truncate().font_family(TEXT).text_size(13).font_bold().text_color(idle ? t.muted : M.ink).child(space))
           .child(div().truncate().font_family(TEXT).text_size(11).text_color(t.dim).child(second))
-          .child(div().font_family(PIXEL).text_size(9).text_color(STATUS_INK[a.status] ?? t.dim).child(STATUS_WORD[a.status] ?? "")))
+          .child(statusWord(a.status, 9, t)))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         // A pinned tile always shows its flag; others show it on hover.
