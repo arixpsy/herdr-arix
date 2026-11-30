@@ -11,8 +11,12 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, window, checking, focused, terminals, run } from "herdr";
+import { exec, window, checking, focused, terminals, run, settings } from "herdr";
 import { M, PIXEL, TEXT, gradient, button } from "./maple.js";
+const HINT = "No pipeline tracked in this session. Ask it to track one (herdr-track), or run herdr-track in its folder.";
+// About one character of Galmuri11 Spaced at 11px, and how long each one-character step shows.
+const NOTICE_CHAR_PX = 7;
+const NOTICE_STEP_MS = 90;
 
 const KEY = "maple.pipelines";
 // The strip's height folded and with a pipeline expanded, and a stage column's width.
@@ -266,6 +270,22 @@ export default class Pipelines extends View {
               .children(st.jobs.map((j) => this.jobTile(e, j, cx)))))));
   }
 
+  // A message crossing the strip from its right edge to off its left, one character a
+  // frame, like the game's scrolling notice bar. Native frames: no timer redraws.
+  notice(text) {
+    const width = this.noticeWidth ?? 0;
+    const pad = Math.max(1, Math.ceil(width / NOTICE_CHAR_PX));
+    const line = "\u00a0".repeat(pad) + text.replaceAll(" ", "\u00a0");
+    const frames = Array.from({ length: pad + text.length }, (_, k) => line.slice(k));
+    return div().id("notice").relative().flex_1().min_w(0).h_full().overflow_hidden().flex().items_center()
+      .on_size_change((size, cx) => {
+        const w = size.width / (settings()?.zoom || 1); // window px, at the app's zoom
+        if (Math.abs(w - width) > NOTICE_CHAR_PX) { this.noticeWidth = w; cx.notify(); }
+      })
+      .child(div().id(`notice-text-${pad}`).whitespace_nowrap().font_family(TEXT).text_size(11).text_color("#c8d0c8")
+        .when(width > 0, (el) => el.frames(frames, NOTICE_STEP_MS)));
+  }
+
   render(cx) {
     const entries = tracked();
     this.sync(entries, cx);
@@ -284,8 +304,7 @@ export default class Pipelines extends View {
           .child(div().font_family(PIXEL).font_bold().text_size(8).text_color("#ffcc00").child("CI/CD")))
         .children(entries.map((e) => this.segment(e)))
         // Nothing tracked: say how to track, in the gauge's place.
-        .when(!entries.length, (el) => el.child(div().relative().flex_1().min_w(0).truncate().font_family(TEXT).text_size(11).text_color("#c8d0c8")
-          .child("No pipeline tracked in this session. Ask it to track one (herdr-track), or run herdr-track in its folder."))))
+        .when(!entries.length, (el) => el.child(this.notice(HINT))))
       .when(Boolean(open), (el) => el.child(this.detail(open, cx)));
   }
 }
