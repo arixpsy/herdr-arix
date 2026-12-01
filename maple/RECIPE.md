@@ -1,6 +1,10 @@
 # Maple
 
-A skin of the Arix layout in the style of MapleStory before the Big Bang update (game version 83, 2009). The sidebar's panels are drawn like the game's Character Stat and Item Inventory windows: a periwinkle frame, a white title box with pixel capitals and a cream body. Each agent is a tile with one of 12 animated MapleStory pets whose animation shows the agent's status. The YouTube player's controls look like the game's status bar, with an EXP gauge for seeking and an MP gauge for volume.
+A skin of the Arix layout in the style of MapleStory before the Big Bang update (game version 83, 2009). The sidebar's panels are drawn like the game's Character Stat and Item Inventory windows: a periwinkle frame, a white title box with pixel capitals and a cream body. Each agent is a tile with one of 12 animated MapleStory pets whose animation shows the agent's status. The YouTube player's controls look like the game's status bar, with an EXP gauge for seeking and an MP gauge for volume. Above the status bar, the merge requests a session tracks show as quest notice cards, and its GitLab pipelines as EXP gauges that open into stages and job tiles.
+
+![Maple](preview.png)
+
+![Maple, CI/CD folded](preview-folded.png)
 
 ## What you see
 

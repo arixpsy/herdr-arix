@@ -3,7 +3,17 @@
 Herdr layouts. Each folder is one layout with its own `layouts/`, `mods/` and `RECIPE.md`, so you can install either without the other.
 
 - [arix](arix/): Herdr's main layout with a YouTube player in the left sidebar.
-- [maple](maple/): a MapleStory pre-Big Bang (version 83) skin with animated pet tiles for agents and the YouTube player styled as the game's status bar.
+- [maple](maple/): a MapleStory pre-Big Bang (version 83) skin with animated pet tiles for agents, the YouTube player styled as the game's status bar, and two strips above the status bar: merge requests as quest notice cards, and GitLab pipelines as EXP gauges with their stages and jobs.
+
+## Maple
+
+![Maple, with the CI/CD strip open on a running pipeline](maple/preview.png)
+
+The same window with the CI/CD strip folded to its 30px gauge:
+
+![Maple, with the CI/CD strip folded](maple/preview-folded.png)
+
+The spaces, agents and sessions in these screenshots are made up for the demo. The merge requests are public pull requests from `cli/cli`, and the pipeline is a public `gitlab-org/gitlab-runner` pipeline.
 
 ## Install one
 
