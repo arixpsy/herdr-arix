@@ -25,6 +25,9 @@ const CARD_H = 204;
 // the open book of one in progress, the closed quest book of a finished one.
 const QUEST_ICON = { ready: "mods/maple-mrs/icons/ready.webp", progress: "mods/maple-mrs/icons/progress.webp", done: "mods/maple-mrs/icons/done.webp" };
 const GREEN = ["#7ed957", "#2e8b2e"];
+// After MERGE: how often to look until the host reports it merged, and how long to wait.
+const MERGE_POLL = 3000;
+const MERGE_WAIT = 120000;
 const MERGED = ["#c9a0ff", "#7a3fd6"];
 const QUIET = ["#9aa3ad", "#6d7680"];
 
@@ -196,7 +199,8 @@ export default class MergeRequests extends View {
     this.state = {};    // entry key -> { mr, error }
     this.methods = {};  // GitHub repo -> merge method
     this.confirm = null; // { id, until }
-    this.busy = null;    // entry key while a merge runs
+    this.busy = {};      // entry key -> true while the merge call runs
+    this.pending = {};   // entry key -> when a merge was accepted, until the host reports it merged
     this.message = {};   // entry key -> the last merge's error
     if (checking()) return;
     this.poll(cx);
@@ -215,7 +219,8 @@ export default class MergeRequests extends View {
           const k = `${focused()?.terminal}|${entries.map((e) => e.key).join(",")}`;
           if (window()?.visible !== false && entries.length && (k !== keys || now >= due)) {
             await Promise.all(entries.map((e) => this.fetch(e)));
-            due = Date.now() + nextDelay(entries.map((e) => this.state[e.key]));
+            // A merge on its way through: look again soon, so the card turns to QUEST COMPLETE.
+            due = Date.now() + (entries.some((e) => this.pending[e.key]) ? MERGE_POLL : nextDelay(entries.map((e) => this.state[e.key])));
             cx.notify();
           }
           keys = k;
@@ -235,6 +240,11 @@ export default class MergeRequests extends View {
       }
       const was = this.state[e.key]?.mr?.state;
       this.state[e.key] = { mr, checked: Date.now() };
+      if (this.pending[e.key] && mr.state !== "open") delete this.pending[e.key];
+      else if (this.pending[e.key] && Date.now() - this.pending[e.key] > MERGE_WAIT) {
+        delete this.pending[e.key];
+        this.message[e.key] = `Still open ${MERGE_WAIT / 60000} minutes after merging; check ${e.provider === "gl" ? "GitLab" : "GitHub"}`;
+      }
       if (was === "open" && mr.state === "merged") this.followMerge(e, mr);
     } catch (err) {
       this.state[e.key] = { ...this.state[e.key], error: String(err?.message ?? err).slice(0, 120), failed: Date.now() };
@@ -262,7 +272,7 @@ export default class MergeRequests extends View {
       return;
     }
     this.confirm = null;
-    this.busy = e.key;
+    this.busy[e.key] = true;
     delete this.message[e.key];
     cx.notify();
     cx.spawn(async (cx) => {
@@ -272,7 +282,10 @@ export default class MergeRequests extends View {
           ...(auto ? ["-f", "merge_when_pipeline_succeeds=true"] : [])], { timeout: 60000 }).catch((err) => ({ code: 1, stderr: String(err) }))
         : await exec("gh", ["pr", "merge", e.num, "-R", e.repo, `--${mr?.method ?? "merge"}`, ...(auto ? ["--auto"] : [])], { timeout: 60000 }).catch((err) => ({ code: 1, stderr: String(err) }));
       if (r.code !== 0) this.message[e.key] = (r.stderr || r.stdout || "Merge failed").trim().split("\n").pop().slice(0, 160);
-      this.busy = null;
+      // Accepted: GitLab merges in the background, so the MR can read open for a while yet.
+      // The card stays MERGING (disabled) until a fetch sees it merged. AUTO-MERGE only arms.
+      else if (!auto) this.pending[e.key] = Date.now();
+      delete this.busy[e.key];
       await this.fetch(e);
       cx.notify();
     });
@@ -370,18 +383,18 @@ export default class MergeRequests extends View {
     const auto = !mr.ready && mr.canAuto;
     const can = mr.ready || auto;
     const armed = this.confirm?.id === `${auto ? "auto" : "merge"}-${e.key}` && Date.now() <= this.confirm.until;
-    const working = this.busy === e.key;
+    const working = Boolean(this.busy[e.key] || this.pending[e.key]);
     const method = e.provider === "gh" && mr.method && mr.method !== "merge" ? ` (${mr.method})` : "";
     const word = working ? "MERGING..." : armed ? "CLICK TO CONFIRM" : mr.auto ? "AUTO-MERGE ON" : auto ? "AUTO-MERGE" : "MERGE";
     return div().id(`merge-${e.key}`).relative().flex_none().w(112).h(28).rounded(4).overflow_hidden()
-      .border_1().border_color(can ? "#1d5c1d" : "#555c66").flex().items_center().justify_center()
+      .border_1().border_color(can && !working ? "#1d5c1d" : "#555c66").flex().items_center().justify_center()
       .when(can && !working && !mr.auto, (b) => b.cursor_pointer().hover((st) => st.opacity(0.85)).on_click((_ev, cx) => this.merge(e, auto, cx)))
-      .tooltip(mr.auto ? "Merges by itself once the checks pass"
+      .tooltip(working ? `${e.provider === "gl" ? "GitLab" : "GitHub"} is merging it` : mr.auto ? "Merges by itself once the checks pass"
         : can ? `${auto ? "Merge once the checks pass" : `Merge ${mr.source} into ${mr.target}${method}`}. Click twice.`
         : `Can't merge yet: ${mr.blockers.join(", ") || "not ready"}`)
-      .child(gradient(...(armed ? M.hp : can && !mr.auto ? GREEN : QUIET)))
+      .child(gradient(...(armed ? M.hp : can && !mr.auto && !working ? GREEN : QUIET)))
       .child(div().absolute().top(0).left(0).right(0).h("45%").bg("#ffffff38"))
-      .child(div().relative().font_family(PIXEL).font_bold().text_size(armed ? 7 : 9).text_color(can ? "#ffffff" : "#e8eaee").child(word));
+      .child(div().relative().font_family(PIXEL).font_bold().text_size(armed ? 7 : 9).text_color(can && !working ? "#ffffff" : "#e8eaee").child(word));
   }
 
   // A quest notice card: the quest mark and the repo tag, the MR title, its objectives one per
@@ -407,7 +420,7 @@ export default class MergeRequests extends View {
           .child(h_flex().gap(5).items_center()
             .child(div().relative().flex_none().px(5).h(13).flex().items_center().rounded(2).overflow_hidden().border_1().border_color("#000000")
               .child(gradient(fill[0], fill[1]))
-              .child(div().relative().font_family(PIXEL).font_bold().text_size(7).text_color("#ffffff").child(headline(mr))))
+              .child(div().relative().font_family(PIXEL).font_bold().text_size(7).text_color("#ffffff").child(this.pending[e.key] && mr.state === "open" ? "MERGING" : headline(mr))))
             .child(div().truncate().font_family(TEXT).text_size(10).text_color(s.error && s.failed > (s.checked ?? 0) ? "#cc2211" : M.inkDim)
               .child(s.error && s.failed > (s.checked ?? 0) ? "refresh failed" : `checked ${s.checked ? clock(s.checked) : "-"}`)))))
       .child(div().flex_none().h(34).overflow_hidden().whitespace_normal().font_family(TEXT).font_bold().text_size(12).text_color(M.ink).child(mr.title))

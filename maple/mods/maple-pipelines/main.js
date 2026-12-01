@@ -156,7 +156,7 @@ export default class Pipelines extends View {
     const live = LIVE.has(status);
     const at = !pl ? 0 : live ? (s.total ? s.done / s.total : 0.04) : 1;
     const fill = FILL[status] ?? ["#7a8696", "#556070"];
-    const ref = pl ? pl.ref.replace(/^refs\/merge-requests\/(\d+)\/head$/, "!$1") : "";
+    const ref = pl ? pl.ref.replace(/^refs\/merge-requests\/(\d+)\/(head|merge|train)$/, "!$1") : "";
     const label = s.error && !pl ? "NO DATA"
       : s.pipeline === null ? "NO PIPELINE" : !pl ? "LOADING"
       : `${WORD[status] ?? status.toUpperCase()} ${ref}${live && s.total ? ` ${s.done}/${s.total}` : ` ${ago(pl.updated_at ?? pl.created_at)}`}`;
