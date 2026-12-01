@@ -85,7 +85,6 @@ export default class Pipelines extends View {
     this.state = {}; // entry key -> { pipeline, name, done, total, error }
     this.names = {}; // project -> its short name
     this.hover = null;
-    this.shownKeys = "";
     this.expanded = null; // the entry key whose stages are showing
     this.confirm = null;  // { id, until }: a PLAY/RETRY waiting for its second click
     this.busy = {};       // job id -> true while its action runs
@@ -94,13 +93,26 @@ export default class Pipelines extends View {
   }
 
   // One round of fetches for the focused session's entries, then the next round after nextDelay().
+  // One loop for the life of this copy. It wakes every second (no fetch, no redraw) and
+  // fetches the focused session's entries when the poll is due, or at once when the focused
+  // session or its list changes, so switching sessions never waits out another's long delay.
   poll(cx) {
     cx.spawn(async (cx) => {
-      if (window()?.visible !== false) {
-        await Promise.all(tracked().map((e) => this.fetch(e)));
-        cx.notify();
+      let keys = null, due = 0;
+      for (;;) {
+        try {
+          const entries = tracked();
+          const now = Date.now();
+          const k = `${focused()?.terminal}|${entries.map((e) => e.key).join(",")}`;
+          if (window()?.visible !== false && entries.length && (k !== keys || now >= due)) {
+            await Promise.all(entries.map((e) => this.fetch(e)));
+            due = Date.now() + nextDelay(entries.map((e) => this.state[e.key]));
+            cx.notify();
+          }
+          keys = k;
+        } catch { /* the next tick tries again */ }
+        await cx.sleep(1000);
       }
-      cx.timer.after(nextDelay(tracked().map((e) => this.state[e.key])), (cx) => this.poll(cx));
     });
   }
 
@@ -136,14 +148,6 @@ export default class Pipelines extends View {
 
   // Fetch entries the focused session just started tracking, at once. (maple-status shows
   // and hides this strip: a hidden block isn't drawn, so it couldn't bring itself back.)
-  sync(entries, cx) {
-    const keys = entries.map((e) => e.key).join(",");
-    if (keys === this.shownKeys) return;
-    this.shownKeys = keys;
-    const fresh = entries.filter((e) => !this.state[e.key]);
-    if (fresh.length) cx.spawn(async (cx) => { await Promise.all(fresh.map((e) => this.fetch(e))); cx.notify(); });
-  }
-
   segment(e) {
     const s = this.state[e.key] ?? {};
     const name = this.names[e.project] ?? e.project.split("/").pop();
@@ -263,7 +267,6 @@ export default class Pipelines extends View {
 
   render(cx) {
     const entries = tracked();
-    this.sync(entries, cx);
     const open = entries.find((e) => e.key === this.expanded);
     // The expanded pipeline is no longer tracked (or another session took focus): fold. The
     // height follows from what shows, checked against the layout on every render.

@@ -41,6 +41,13 @@ function ago(iso) {
   return `${Math.round(s / 86400)}d`;
 }
 
+// A timestamp (ms) as the local time of day, "15:31". (A relative age would freeze at
+// whatever it was when the card last drew.)
+function clock(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 // The focused session's entries, parsed: { key, provider, repo, num }.
 function tracked() {
   const address = focused()?.terminal;
@@ -188,7 +195,6 @@ export default class MergeRequests extends View {
   init(_props, cx) {
     this.state = {};    // entry key -> { mr, error }
     this.methods = {};  // GitHub repo -> merge method
-    this.shownKeys = "";
     this.confirm = null; // { id, until }
     this.busy = null;    // entry key while a merge runs
     this.message = {};   // entry key -> the last merge's error
@@ -196,13 +202,26 @@ export default class MergeRequests extends View {
     this.poll(cx);
   }
 
+  // One loop for the life of this copy. It wakes every second (no fetch, no redraw) and
+  // fetches the focused session's entries when the poll is due, or at once when the focused
+  // session or its list changes, so switching sessions never waits out another's long delay.
   poll(cx) {
     cx.spawn(async (cx) => {
-      if (window()?.visible !== false) {
-        await Promise.all(tracked().map((e) => this.fetch(e)));
-        cx.notify();
+      let keys = null, due = 0;
+      for (;;) {
+        try {
+          const entries = tracked();
+          const now = Date.now();
+          const k = `${focused()?.terminal}|${entries.map((e) => e.key).join(",")}`;
+          if (window()?.visible !== false && entries.length && (k !== keys || now >= due)) {
+            await Promise.all(entries.map((e) => this.fetch(e)));
+            due = Date.now() + nextDelay(entries.map((e) => this.state[e.key]));
+            cx.notify();
+          }
+          keys = k;
+        } catch { /* the next tick tries again */ }
+        await cx.sleep(1000);
       }
-      cx.timer.after(nextDelay(tracked().map((e) => this.state[e.key])), (cx) => this.poll(cx));
     });
   }
 
@@ -215,19 +234,11 @@ export default class MergeRequests extends View {
         mr = await readGitHub(e, this.methods[e.repo]);
       }
       const was = this.state[e.key]?.mr?.state;
-      this.state[e.key] = { mr };
+      this.state[e.key] = { mr, checked: Date.now() };
       if (was === "open" && mr.state === "merged") this.followMerge(e, mr);
     } catch (err) {
-      this.state[e.key] = { ...this.state[e.key], error: String(err?.message ?? err).slice(0, 120) };
+      this.state[e.key] = { ...this.state[e.key], error: String(err?.message ?? err).slice(0, 120), failed: Date.now() };
     }
-  }
-
-  sync(entries, cx) {
-    const keys = entries.map((e) => e.key).join(",");
-    if (keys === this.shownKeys) return;
-    this.shownKeys = keys;
-    const fresh = entries.filter((e) => !this.state[e.key]);
-    if (fresh.length) cx.spawn(async (cx) => { await Promise.all(fresh.map((e) => this.fetch(e))); cx.notify(); });
   }
 
   name(e) {
@@ -387,7 +398,7 @@ export default class MergeRequests extends View {
     const objectives = mr.state === "open" ? this.checklist(e, mr) : [];
     const fill = fillOf(mr);
     return card
-      .tooltip(`${mr.title}\n${mr.source} \u2192 ${mr.target} \u00b7 ${when}`)
+      .tooltip(`${mr.title}\n${mr.source} \u2192 ${mr.target} \u00b7 updated ${when}${s.error ? `\nLast error: ${s.error}` : ""}`)
       .child(h_flex().flex_none().gap(6).items_center()
         .child(this.questIcon(mr))
         .child(v_flex().flex_1().min_w(0).gap(3)
@@ -397,7 +408,8 @@ export default class MergeRequests extends View {
             .child(div().relative().flex_none().px(5).h(13).flex().items_center().rounded(2).overflow_hidden().border_1().border_color("#000000")
               .child(gradient(fill[0], fill[1]))
               .child(div().relative().font_family(PIXEL).font_bold().text_size(7).text_color("#ffffff").child(headline(mr))))
-            .child(div().truncate().font_family(TEXT).text_size(10).text_color(M.inkDim).child(when)))))
+            .child(div().truncate().font_family(TEXT).text_size(10).text_color(s.error && s.failed > (s.checked ?? 0) ? "#cc2211" : M.inkDim)
+              .child(s.error && s.failed > (s.checked ?? 0) ? "refresh failed" : `checked ${s.checked ? clock(s.checked) : "-"}`)))))
       .child(div().flex_none().h(34).overflow_hidden().whitespace_normal().font_family(TEXT).font_bold().text_size(12).text_color(M.ink).child(mr.title))
       .child(v_flex().id(`obj-${e.key}`).flex_1().min_h(0).gap(2).overflow_y_scroll()
         .children(objectives.map((o) => o.el))
@@ -415,7 +427,6 @@ export default class MergeRequests extends View {
 
   render(cx) {
     const entries = tracked();
-    this.sync(entries, cx);
     this.resize(entries.length);
     return h_flex().id("mrs").relative().size_full().min_w(0).px(4).gap(6).items_center()
       .border_t(1).border_color("#000000")
