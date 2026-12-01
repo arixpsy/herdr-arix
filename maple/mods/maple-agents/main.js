@@ -266,7 +266,7 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
-    let list = agents();
+    let list = props()?.preview === "empty" ? [] : agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.parents = new Map(all.filter((k) => k.parent).map((k) => [k.address, k.parent]));
@@ -504,11 +504,14 @@ export default class Agents extends View {
             .tooltip(`Sort agents: ${sort.label}`)
             .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(13)))),
       )
-      .when(list.length === 0 && !collapsed, (el) =>
-        el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
-      )
       .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(2).py(2)
-        .child(scrollArea("ag-list", this.list, rows.length, v_flex().pb(2).children(rows))))
+        .child(list.length === 0 && !collapsed
+          ? v_flex().size_full().items_center().justify_center().gap(6).px(14)
+              .child(image("mods/maple-agents/sprites/pink-bean/idle.webp").size(48).opacity(0.85))
+              .child(div().font_family(PIXEL).text_size(10).text_color(M.frameEdge).child("NO AGENTS YET"))
+              .child(div().font_family(TEXT).text_size(11).text_color(M.inkDim).text_center().line_height(16)
+                .child("Agents appear here once they report a status. Agents inside tmux may not."))
+          : scrollArea("ag-list", this.list, rows.length, v_flex().pb(2).children(rows))))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
