@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Talk to the YouTube player's mpv over its IPC socket (a named pipe on Windows).
 
-  mpvctl.py state        print {"title", "pause", "time", "duration", "volume", "mute", "vo"} or {}
+  mpvctl.py state        print {"title", "pause", "time", "duration", "volume", "mute", "vo", "loop"} or {}
   mpvctl.py toggle       pause or resume
   mpvctl.py seek <sec>   jump to an absolute position
   mpvctl.py volume <n>   set the volume, 0 to 100
   mpvctl.py mute         mute or unmute
+  mpvctl.py loop on|off  replay the video when it ends, or not
   mpvctl.py stop         quit mpv, back to the search prompt
 """
 import json, os, socket, sys
@@ -52,6 +53,8 @@ def main():
             ask(["set_property", "volume", max(0.0, min(100.0, float(sys.argv[2])))])
         elif cmd == "mute":
             ask(["cycle", "mute"])
+        elif cmd == "loop":
+            ask(["set_property", "loop-file", "inf" if sys.argv[2] == "on" else "no"])
         elif cmd == "stop":
             try:
                 ask(["quit"])
@@ -59,9 +62,9 @@ def main():
                 pass
             print("{}")
             return
-        keys = ["media-title", "pause", "time-pos", "duration", "volume", "mute", "current-vo"]
+        keys = ["media-title", "pause", "time-pos", "duration", "volume", "mute", "current-vo", "loop-file"]
         values = ask(*(["get_property", k] for k in keys))
-        names = ["title", "pause", "time", "duration", "volume", "mute", "vo"]
+        names = ["title", "pause", "time", "duration", "volume", "mute", "vo", "loop"]
         print(json.dumps(dict(zip(names, values))))
     except (OSError, ValueError):
         print("{}")

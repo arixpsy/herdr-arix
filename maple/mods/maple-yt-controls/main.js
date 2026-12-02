@@ -53,12 +53,16 @@ export default class YtControls extends View {
 
   // Show the video only while mpv draws into the yt-video terminal (vo "kitty");
   // the window and audio modes keep the search in view.
+  // Minimized (shared "yt.minimized") keeps the search in view while the video plays on.
   showScreen() {
-    const want = this.state.duration != null && this.state.vo === "kitty" && findNode(layout(), "yt-video")
-      ? "yt-video" : "yt-search";
+    const want = this.hasVideo() && !shared("yt.minimized") ? "yt-video" : "yt-search";
     if (want === this.shown) return;
     this.shown = want;
     run("layout.select", { stack: SCREEN, child: want });
+  }
+
+  hasVideo() {
+    return this.state.duration != null && this.state.vo === "kitty" && Boolean(findNode(layout(), "yt-video"));
   }
 
   // A narrow sidebar has no room for search or video: hide yt-screen until it widens.
@@ -94,6 +98,10 @@ export default class YtControls extends View {
       // yt-search reads this to clear its loading row.
       const playing = this.state.duration != null;
       if (shared("yt.playing") !== playing) setShared("yt.playing", playing);
+      if (!playing && shared("yt.minimized")) setShared("yt.minimized", false);
+      // Loop (shared "yt.loop") outlives each mpv, so a new video picks it up.
+      const loop = this.state.loop != null && this.state.loop !== false && this.state.loop !== "no";
+      if (playing && loop !== Boolean(shared("yt.loop"))) this.call(cx, ["loop", shared("yt.loop") ? "on" : "off"]);
       this.showScreen();
       this.syncScreen();
       this.fitScreen();
@@ -134,6 +142,12 @@ export default class YtControls extends View {
   button(id, label, enabled, args) {
     return button(id, label, { enabled, w: 26, h: 18 })
       .when(enabled, (el) => el.on_click((_e, cx) => this.call(cx, args)));
+  }
+
+  toggleLoop(cx) {
+    const on = !shared("yt.loop");
+    setShared("yt.loop", on);
+    if (this.state.duration != null) this.call(cx, ["loop", on ? "on" : "off"]);
   }
 
   render(cx) {
@@ -178,7 +192,10 @@ export default class YtControls extends View {
         .child(div().relative().flex_1().min_w(0).truncate().text_size(11).text_color(live ? M.white : "#9aa79a")
           .when(!live, (el) => el.font_family(PIXEL).text_size(8.5))
           .child(live ? (title ?? "") : "NOTHING PLAYING"))
-        .child(div().relative().flex_none().font_family(PIXEL).text_size(8).text_color("#c8d0c8").child(live ? clock(duration) : "")))
+        .child(div().relative().flex_none().font_family(PIXEL).text_size(8).text_color("#c8d0c8").child(live ? clock(duration) : ""))
+        .when(this.hasVideo(), (el) => el.child(button("yt-min", shared("yt.minimized") ? "▴" : "▾", { w: 18, h: 16 })
+          .tooltip(shared("yt.minimized") ? "Show the video" : "Minimize the video")
+          .on_click(() => { setShared("yt.minimized", !shared("yt.minimized")); this.showScreen(); this.fitScreen(); }))))
       .child(h_flex().relative().gap(4).items_center()
         .child(this.button("yt-toggle", pause === false ? "II" : "▶", live, ["toggle"]))
         .child(this.button("yt-stop", "■", live, ["stop"]))
@@ -186,7 +203,9 @@ export default class YtControls extends View {
         .child(this.bar("exp", "seek", seekAt, live, pct).flex_1()))
       .child(h_flex().relative().gap(4).items_center()
         .child(this.button("yt-mute", mute ? "x" : "♪", connected, ["mute"]))
-        .child(div().w(26).flex_none())
+        .child(button("yt-loop", "↻", { kind: shared("yt.loop") ? "shop" : "blue", w: 26, h: 18 })
+          .tooltip(shared("yt.loop") ? "Loop: on" : "Loop: off")
+          .on_click((_e, cx) => this.toggleLoop(cx)))
         .child(div().flex_none().w(26).whitespace_nowrap().font_family(PIXEL).font_bold().text_size(8).text_color("#223366").child("MP"))
         .child(this.bar("mp", "volume", vol / 100, connected, connected ? `${vol} / 100` : "").flex_1()));
   }

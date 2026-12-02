@@ -68,8 +68,17 @@ export default class YtSearch extends View {
     });
   }
 
+  // Back to the folded search box: drop results and errors.
+  clear(cx) {
+    this.results = [];
+    this.message = null;
+    this.input.set_value("");
+    cx.notify();
+  }
+
   play(cx, item) {
     this.starting = { id: item.id, since: Date.now() };
+    setShared("yt.minimized", false);
     this.message = null;
     cx.notify();
     const url = item.url ?? `https://www.youtube.com/watch?v=${item.id}`;
@@ -157,7 +166,14 @@ export default class YtSearch extends View {
       .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2)
         .child(h_flex().flex_none().h(30).mx(4).mt(4).mb(2).pl(6).pr(4).gap(6).items_center()
           .bg(M.white).border_1().border_color(this.focused ? M.btnEdge : M.titleLine).rounded(3)
+          .on_key_down((e, cx) => { if (e.key === "escape") this.clear(cx); })
           .child(div().flex_1().min_w(0).child(Input.new(this.input).w_full().h(24).px(2).font_family(TEXT).text_size(12).text_color(M.ink)))
+          .when(this.results.length > 0 || Boolean(this.message), (el) => el.child(
+            div().id("yt-clear").flex_none().px(3).cursor_pointer().font_family(PIXEL).text_size(10)
+              .text_color(M.inkDim).hover((s) => s.text_color(M.ink))
+              .tooltip("Close the results (Esc)")
+              .on_click((_e, cx) => this.clear(cx))
+              .child("X")))
           // The v83 Item Search window's SEARCH button: normal, mouseOver, pressed.
           .child(div().id("yt-go").flex_none().w(38).h(17).cursor_pointer()
             .on_hover((on, cx) => { this.btn = on ? "mouseOver" : "normal"; cx.notify(); })
