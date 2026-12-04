@@ -48,7 +48,13 @@ export default class YtControls extends View {
     // The yt-screen child last selected, and the sidebar width in logical px.
     this.shown = null;
     this.width = null;
-    cx.timer.every(500, (cx) => this.call(cx, ["state"]));
+    // Poll mpv every 500 ms while it runs or a video is starting (maple-yt-search sets
+    // shared "yt.wake"); otherwise every 4 s, so an idle player costs almost nothing.
+    this.tick = 0;
+    cx.timer.every(500, (cx) => {
+      const busy = this.state.volume != null || Date.now() - (shared("yt.wake") ?? 0) < 30000;
+      if (busy || this.tick++ % 8 === 0) this.call(cx, ["state"]);
+    });
   }
 
   // Show the video only while mpv draws into the yt-video terminal (vo "kitty");
@@ -95,6 +101,10 @@ export default class YtControls extends View {
       } catch {
         this.state = {};
       }
+      // Redraw only when mpv's state changed: every redraw repaints the whole window.
+      const seen = JSON.stringify(this.state);
+      const changed = seen !== this.seen;
+      this.seen = seen;
       // yt-search reads this to clear its loading row.
       const playing = this.state.duration != null;
       if (shared("yt.playing") !== playing) setShared("yt.playing", playing);
@@ -105,7 +115,7 @@ export default class YtControls extends View {
       this.showScreen();
       this.syncScreen();
       this.fitScreen();
-      cx.notify();
+      if (changed) cx.notify();
     });
   }
 

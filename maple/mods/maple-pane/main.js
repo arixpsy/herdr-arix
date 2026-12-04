@@ -91,8 +91,8 @@ export default class Pane extends View {
         .child(div().flex_none().truncate().max_w(260).font_family(TEXT).font_bold().text_size(12).text_color("#222222").child(name))
         .child(div().flex_1().truncate().font_family(TEXT).text_size(11).text_color("#7d7a6c").child(folder(p.cwd)))
         .when(st === "working", el => el.child(div().relative().w(26).h(8).flex_none().bg(M.gaugeBack).border_1().border_color("#000000").overflow_hidden()
-          .child(div().absolute().left(0).top(0).bottom(0).w(6).overflow_hidden().child(gradient(M.exp[0], M.exp[1], 90))
-            .loop("width", { from: 2, to: 24, period: 1600 }))))
+          // A still half-full gauge: a looping one redraws the whole window at 30 fps (about 37% CPU here).
+          .child(div().absolute().left(0).top(0).bottom(0).w(12).overflow_hidden().child(gradient(M.exp[0], M.exp[1], 90)))))
         .when(st === "blocked", el => el.child(div().relative().flex_none().h(15).px(6).flex().items_center().rounded(3).border_1().border_color("#00000066").overflow_hidden()
           .child(gradient(M.hp[0], M.hp[1])).child(div().relative().font_family(PIXEL).text_size(8).text_color("#ffffff").child("NEEDS YOU"))))
         .when(st === "done", el => el.child(div().relative().size(10).flex_none().rounded(2).border_1().border_color(M.btnEdge).overflow_hidden().child(gradient(M.mp[0], M.mp[1])))))

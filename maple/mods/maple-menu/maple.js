@@ -5,7 +5,7 @@
 
 import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { window as herdrWindow, theme, settings } from "herdr";
+import { window as herdrWindow, theme } from "herdr";
 
 export const M = {
   frame: "#9fb2d2",     // window frame, periwinkle
@@ -141,25 +141,12 @@ export function stripBackdrop() {
   return div().absolute().top(0).left(0).size_full().bg("#2b2d33");
 }
 
-// About one character of Galmuri11 Spaced at 11px, and how long each one-character step shows.
-const NOTICE_CHAR_PX = 7;
-const NOTICE_STEP_MS = 90;
-
 /**
- * `text` crossing its box from the right edge to off the left, one character a frame, like
- * the game's scrolling notice bar. Native frames, so no timer redraws. `view` keeps the
- * measured width (as `noticeWidth`) and is re-rendered when it changes.
+ * `text` as a still line, truncated to its box. It used to scroll with `frames`, but Herdr only
+ * advances frames when something else redraws the window (it froze mid-line), and forcing
+ * redraws with a native loop cost about 37% CPU, since every redraw repaints the whole window.
  */
-export function notice(view, text) {
-  const width = view.noticeWidth ?? 0;
-  const pad = Math.max(1, Math.ceil(width / NOTICE_CHAR_PX));
-  const line = "\u00a0".repeat(pad) + text.replaceAll(" ", "\u00a0");
-  const frames = Array.from({ length: pad + text.length }, (_, k) => line.slice(k));
+export function notice(_view, text) {
   return div().id("notice").relative().flex_1().min_w(0).h_full().overflow_hidden().flex().items_center()
-    .on_size_change((size, cx) => {
-      const w = size.width / (settings()?.zoom || 1); // window px, at the app's zoom
-      if (Math.abs(w - width) > NOTICE_CHAR_PX) { view.noticeWidth = w; cx.notify(); }
-    })
-    .child(div().id(`notice-text-${pad}`).whitespace_nowrap().font_family(TEXT).text_size(11).text_color("#c8d0c8")
-      .when(width > 0, (el) => el.frames(frames, NOTICE_STEP_MS)));
+    .child(div().min_w(0).truncate().font_family(TEXT).text_size(11).text_color("#c8d0c8").child(text));
 }

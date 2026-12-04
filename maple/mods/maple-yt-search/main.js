@@ -78,6 +78,8 @@ export default class YtSearch extends View {
 
   play(cx, item) {
     this.starting = { id: item.id, since: Date.now() };
+    // Wakes maple-yt-controls' fast poll while mpv starts.
+    setShared("yt.wake", Date.now());
     setShared("yt.minimized", false);
     this.message = null;
     cx.notify();
