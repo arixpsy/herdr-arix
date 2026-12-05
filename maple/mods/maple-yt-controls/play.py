@@ -9,7 +9,12 @@ terminal's address; maple-yt-search shows the terminal in the yt-video block.
 If every stream fails, the last mpv errors go to ~/.cache/ytplayer/error.txt.
 Run it with python -B: a __pycache__ folder written here would reload the mod.
 """
-import base64, fcntl, json, os, random, re, struct, subprocess, sys, tempfile, termios, threading, time
+import base64, json, os, random, re, struct, subprocess, sys, tempfile, threading, time
+
+try:  # Unix only; on Windows cell_aspect() falls back to 2
+    import fcntl, termios
+except ImportError:
+    fcntl = termios = None
 
 sys.dont_write_bytecode = True
 from mpvctl import IPC, ask
@@ -40,6 +45,8 @@ LOADER_GONE = threading.Event()
 
 def cell_aspect():
     """A cell's height over its width, from the terminal's pixel size (2 if unknown)."""
+    if fcntl is None:
+        return 2
     try:
         rows, cols, xpx, ypx = struct.unpack("HHHH", fcntl.ioctl(1, termios.TIOCGWINSZ, b"\0" * 8))
         return (ypx / rows) / (xpx / cols) if xpx and ypx else 2
