@@ -482,7 +482,7 @@ export default class Agents extends View {
           .child(String(g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
-          .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
+          .when(!byPriority && top && top !== "idle", (el) => el.child(statusWord(top, 8, t)))
           .child(image("mods/maple-agents/icons/fold-closed.png").size(12).flex_none()));
     };
     const rows = collapsed
