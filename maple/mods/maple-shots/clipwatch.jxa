@@ -1,0 +1,40 @@
+// Saves every image copied to the clipboard as <ms>.png in argv[0], keeping the newest 8.
+// macOS (osascript -l JavaScript). Exits after about 9.5 minutes (maple-status starts it again),
+// or as soon as a newer copy writes its pid to .pid.
+ObjC.import("AppKit");
+
+function run(argv) {
+  const dir = argv[0];
+  const fm = $.NSFileManager.defaultManager;
+  const pidFile = `${dir}/.pid`;
+  const me = String($.NSProcessInfo.processInfo.processIdentifier);
+  $(me).writeToFileAtomicallyEncodingError(pidFile, true, $.NSUTF8StringEncoding, null);
+  const pb = $.NSPasteboard.generalPasteboard;
+  let seen = pb.changeCount;
+  const end = Date.now() + 570000;
+  while (Date.now() < end) {
+    delay(1);
+    const owner = $.NSString.stringWithContentsOfFileEncodingError(pidFile, $.NSUTF8StringEncoding, null);
+    if (owner.isNil() || owner.js !== me) return;
+    const count = pb.changeCount;
+    if (count === seen) continue;
+    seen = count;
+    const types = ObjC.deepUnwrap(pb.types) || [];
+    if (types.includes("public.file-url")) continue; // a copied file (its icon), not an image
+    let png = pb.dataForType("public.png");
+    if (png.isNil()) {
+      const tiff = pb.dataForType("public.tiff");
+      if (tiff.isNil()) continue;
+      png = $.NSBitmapImageRep.imageRepWithData(tiff).representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $());
+    }
+    const list = () => (ObjC.deepUnwrap(fm.contentsOfDirectoryAtPathError(dir, null)) || [])
+      .filter((n) => /^\d+\.png$/.test(n)).sort((a, b) => parseInt(b) - parseInt(a));
+    // The same image copied again moves to the front instead of filling the tray twice.
+    const same = list().find((n) => png.isEqualToData($.NSData.dataWithContentsOfFile(`${dir}/${n}`)));
+    const name = `${dir}/${Date.now()}.png`;
+    if (same) fm.moveItemAtPathToPathError(`${dir}/${same}`, name, null);
+    else png.writeToFileAtomically(name, true);
+    const saved = list();
+    for (const n of saved.slice(8)) fm.removeItemAtPathError(`${dir}/${n}`, null);
+  }
+}

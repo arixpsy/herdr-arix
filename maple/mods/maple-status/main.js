@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking, focused, terminals } from "herdr";
+import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking, focused, terminals, openOverlay, exec, settings } from "herdr";
 import * as fs from "fs/promises";
 import { button, panelTheme } from "./maple.js";
 // Maple: the sidebar's spaced pixel font (mods/maple-chrome/fonts).
@@ -62,6 +62,22 @@ export default class WorkspaceStatus extends View {
       try { this.names = (await fs.readdir(`${appHome()}/${DIR}`)).filter((n) => /\.(jpe?g|png)$/i.test(n)); } catch { this.names = []; }
       cx.notify();
     });
+    cx.spawn(async () => this.watchClipboard());
+  }
+
+  // Keeps maple-shots' clipboard watcher running: it saves each copied image for the CLIPS tray.
+  // The script exits by itself every 9.5 minutes (exec allows 10) and when a newer copy takes over.
+  async watchClipboard() {
+    const dir = `${appHome()}/.maple-shots`;
+    await fs.mkdir(dir, { recursive: true });
+    const script = `${appHome()}/mods/maple-shots/clipwatch.${window()?.platform === "windows" ? "ps1" : "jxa"}`;
+    for (let quick = 0; quick < 3;) {
+      const started = Date.now();
+      await (window()?.platform === "windows"
+        ? exec("powershell", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", script, dir], { timeout: 600000 })
+        : exec("osascript", ["-l", "JavaScript", script, dir], { timeout: 600000 })).catch(() => {});
+      quick = Date.now() - started < 10000 ? quick + 1 : 0; // give up after 3 quick failures in a row
+    }
   }
 
   // Show the active tab's picture (or none while switched off). Runs from render, and only
@@ -132,13 +148,29 @@ export default class WorkspaceStatus extends View {
     const list = agents();
     const needs = list.filter(a => a.status === "blocked").length;
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
-    return h_flex().size_full().px(14).gap(16).items_center().bg(t.chrome).border_t(1).border_color(t.border).font_family(TEXT).text_size(11).text_color(t.muted)
+    return h_flex().id("status-bar").size_full().px(14).gap(16).items_center()
+      // Where the bar is in the window, for placing the CLIPS popup: a press anywhere on it
+      // (the button's too) gives its top left, and its size gives the right end.
+      .on_size_change((size) => { this.barSize = size; })
+      .on_mouse_down("left", (e) => {
+        const l = e.local_position;
+        if (l && this.barSize) this.bar = { top: e.position.y - l.y, right: e.position.x - l.x + this.barSize.width };
+      }).bg(t.chrome).border_t(1).border_color(t.border).font_family(TEXT).text_size(11).text_color(t.muted)
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(space?.branch), el => el.child(label("branch", space.branch)))
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
-      // MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
+      // CLIPS (the clipboard image tray), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
+      .child(button("clips", "CLIPS", { h: 18, w: 54 })
+        .tooltip("Images you copied: click one to paste it into the focused terminal")
+        // Opens 10px above the status bar and 10px from the window's right edge (the bar's right end).
+        .on_click(() => {
+          const z = settings().zoom ?? 1, w = 680, h = 290; // h: maple-shots' HEIGHT
+          const at = this.bar ? { x: Math.max(8, this.bar.right - (w + 10) * z), y: this.bar.top - (h + 10) * z } : "pointer";
+          openOverlay({ mod: "maple-shots", kind: "popup", at, width: w, height: h });
+        }))
+      .child(div().flex_none().w(1).h(16).bg("#7f93b8"))
       .child(h_flex().gap(4).items_center()
       .child(button("mr-toggle", mrsOn() ? "MR ON" : "MR OFF", { h: 18, w: 58 })
         .when(!mrsOn(), (el) => el.opacity(0.6))
