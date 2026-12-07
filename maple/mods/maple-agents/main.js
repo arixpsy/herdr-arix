@@ -9,6 +9,11 @@ const SPACE_MARK = { ansi6: "#3d9bb0", ansi3: "#e08a2e", ansi4: "#4a7fd6", ansi5
 import * as fs from "fs/promises";
 import { appHome } from "herdr";
 
+// Pets play by default. Paused, they show their first frame (<status>-still.png): on a Mac each
+// animation frame redraws the whole window, about 35% CPU for the pets alone.
+const paused = () => shared("maple.pets.paused") === true;
+const still = () => (paused() ? "-still.png" : ".webp");
+
 // Each agent gets a pet from sprites/<name>/, picked by its address so it keeps the
 // same one. build-sprites.py makes a folder from a set of MapleStory pet frames.
 const SPRITE_STATUS = { working: "working", blocked: "blocked", done: "done", idle: "idle" };
@@ -131,7 +136,7 @@ export default class Agents extends View {
     let root = a.address;
     for (let i = 0; i < 16 && this.parents?.get(root); i++) root = this.parents.get(root);
     const pet = this.pets[hash(root) % this.pets.length];
-    return `mods/maple-agents/sprites/${pet}/${SPRITE_STATUS[a.status] ?? "idle"}.webp`;
+    return `mods/maple-agents/sprites/${pet}/${SPRITE_STATUS[a.status] ?? "idle"}${still()}`;
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -496,18 +501,17 @@ export default class Agents extends View {
       .text_color(M.ink)
       .when(!collapsed, (el) =>
         el.child(titleBar("AGENTS",
-          div()
-            .id("ag-sort")
-            .text_color("#55607a")
-            .hover((s) => s.text_color("#000000"))
+          button("ag-sort", svg(`mods/workspace-chrome/${sort.icon}.svg`).size(11), { w: 22, h: 16 })
             .on_click(() => openOverlay({ mod: "maple-agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
-            .tooltip(`Sort agents: ${sort.label}`)
-            .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(13)))),
+            .tooltip(`Sort agents: ${sort.label}`),
+          button("ag-pause", svg(`mods/maple-agents/icons/${paused() ? "play" : "pause"}.svg`).size(10), { w: 22, h: 16 })
+            .on_click(() => setShared("maple.pets.paused", !paused()))
+            .tooltip(paused() ? "Play pet animations" : "Pause pet animations (saves CPU)"))),
       )
       .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(2).py(2)
         .child(list.length === 0 && !collapsed
           ? v_flex().size_full().items_center().justify_center().gap(6).px(14)
-              .child(image("mods/maple-agents/sprites/pink-bean/idle.webp").size(48).opacity(0.85))
+              .child(image(`mods/maple-agents/sprites/pink-bean/idle${still()}`).size(48).opacity(0.85))
               .child(div().font_family(PIXEL).text_size(10).text_color(M.frameEdge).child("NO AGENTS YET"))
               .child(div().font_family(TEXT).text_size(11).text_color(M.inkDim).text_center().line_height(16)
                 .child("Agents appear here once they report a status. Agents inside tmux may not."))

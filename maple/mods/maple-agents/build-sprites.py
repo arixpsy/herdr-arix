@@ -76,6 +76,8 @@ def build(src, name):
         path = os.path.join(out, f"{status}.webp")
         placed[0].save(path, save_all=True, append_images=placed[1:], duration=ms, loop=0,
                        lossless=True, disposal=2)
+        # The first frame alone, shown while the agents panel's pause button is on.
+        placed[0].save(os.path.join(out, f"{status}-still.png"))
         print(f"{name:13} {status:8} {anim:8} {len(fs):2} frames")
     print(f"{name:13} canvas {w}x{h}")
 
