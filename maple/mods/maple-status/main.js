@@ -1,4 +1,4 @@
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, keys, layout, shared, setShared, appHome, checking, focused, terminals, openOverlay, exec, settings } from "herdr";
 import * as fs from "fs/promises";
@@ -27,6 +27,14 @@ const backgroundOn = () => shared("maple.background")?.on !== false;
 const pipelinesOn = () => shared("maple.pipelines")?.on !== false;
 // The MR ON/OFF button, the same for the merge requests strip (maple-mrs).
 const mrsOn = () => shared("maple.mrs")?.on !== false;
+// The REVIEW button: whether the review column (maple-review) shows. Off unless switched on.
+const reviewOn = () => shared("maple.review")?.on === true;
+// Items left on the focused session's review list (its maple.review label), for the button.
+function reviewLeft() {
+  const address = focused()?.terminal;
+  const raw = address && terminals().find((x) => x.address === address)?.labels?.["maple.review"];
+  try { return (JSON.parse(raw || "{}").items ?? []).filter((i) => !i.done).length; } catch { return 0; }
+}
 // AWAKE: off unless switched on.
 const awakeOn = () => shared("maple.awake") === true;
 const currentImage = () => find(layout(), "main")?.content?.pane?.background?.image ?? null;
@@ -117,11 +125,11 @@ else alive && kill "$p"; rm -f "$f"; fi`;
     if (currentImage() !== image) setBackground(image);
   }
 
-  // The pipelines strip (maple-pipelines) shows while CI/CD is ON, the MR strip (maple-mrs) while MR is ON. It is toggled here because a
-  // hidden block isn't drawn and couldn't show itself again.
+  // The pipelines strip (maple-pipelines) shows while CI/CD is ON, the MR strip (maple-mrs) while MR is ON, the review
+  // column (maple-review) while REVIEW is on. It is toggled here because a hidden block isn't drawn and couldn't show itself again.
   syncPipelines() {
     if (checking()) return;
-    for (const [id, want] of [["pipelines", pipelinesOn()], ["mrs", mrsOn()]]) {
+    for (const [id, want] of [["pipelines", pipelinesOn()], ["mrs", mrsOn()], ["review", reviewOn()]]) {
       const node = find(layout(), id);
       if (node && Boolean(node.hidden) === want) run(want ? "layout.show" : "layout.hide", { id });
     }
@@ -162,6 +170,8 @@ else alive && kill "$p"; rm -f "$f"; fi`;
     const list = agents();
     const needs = list.filter(a => a.status === "blocked").length;
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
+    // A button's label with its pixel icon in front (maple-chrome/icons, drawn by build-icons.py).
+    const iconned = (icon, text) => h_flex().gap(4).items_center().child(image(`mods/maple-chrome/icons/${icon}.png`).size(12).flex_none()).child(text);
     return h_flex().id("status-bar").size_full().px(14).gap(16).items_center()
       // Where the bar is in the window, for placing the CLIPS popup: a press anywhere on it
       // (the button's too) gives its top left, and its size gives the right end.
@@ -170,13 +180,13 @@ else alive && kill "$p"; rm -f "$f"; fi`;
         const l = e.local_position;
         if (l && this.barSize) this.bar = { top: e.position.y - l.y, right: e.position.x - l.x + this.barSize.width };
       }).bg(t.chrome).border_t(1).border_color(t.border).font_family(TEXT).text_size(11).text_color(t.muted)
-      .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
+      .child(h_flex().gap(6).items_center().child(image(`mods/maple-chrome/icons/${space?.machine ? "remote" : "computer"}.png`).size(14)).child(space?.machine ?? "This computer"))
       .when(Boolean(space?.branch), el => el.child(label("branch", space.branch)))
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
-      // CLIPS (the clipboard image tray), AWAKE (macOS), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
-      .child(button("clips", "CLIPS", { h: 18, w: 54 })
+      // CLIPS (the clipboard image tray), REVIEW (the review column, with the focused session's items left), AWAKE (macOS), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
+      .child(button("clips", iconned("clips", "CLIPS"), { h: 18 })
         .tooltip("Images you copied: click one to paste it into the focused terminal")
         // Opens 10px above the status bar and 10px from the window's right edge (the bar's right end).
         .on_click(() => {
@@ -184,27 +194,34 @@ else alive && kill "$p"; rm -f "$f"; fi`;
           const at = this.bar ? { x: Math.max(8, this.bar.right - (w + 10) * z), y: this.bar.top - (h + 10) * z } : "pointer";
           openOverlay({ mod: "maple-shots", kind: "popup", at, width: w, height: h });
         }))
-      .when(window()?.platform === "macos", (el) => el.child(button("awake", awakeOn() ? "AWAKE ON" : "AWAKE OFF", { h: 18, w: 82 })
+      .child((() => {
+        const left = reviewLeft();
+        return button("review-toggle", iconned("review", left ? `REVIEW ${left}` : "REVIEW"), { h: 18 })
+          .when(!reviewOn() && !left, (b) => b.opacity(0.6))
+          .tooltip(`${reviewOn() ? "Hide" : "Show"} the review list${left ? ` (${left} left in this session)` : ""}`)
+          .on_click(() => setShared("maple.review", { on: !reviewOn() }));
+      })())
+      .when(window()?.platform === "macos", (el) => el.child(button("awake", iconned("awake", awakeOn() ? "AWAKE ON" : "AWAKE OFF"), { h: 18 })
         .when(!awakeOn(), (b) => b.opacity(0.6))
         .tooltip(awakeOn() ? "Let the Mac sleep again" : "Keep the Mac working with the lid closed (on power only)")
         .on_click((_e, cx) => { setShared("maple.awake", !awakeOn()); cx.spawn(async () => this.syncAwake()); })))
       .child(div().flex_none().w(1).h(16).bg("#7f93b8"))
       .child(h_flex().gap(4).items_center()
-      .child(button("mr-toggle", mrsOn() ? "MR ON" : "MR OFF", { h: 18, w: 58 })
+      .child(button("mr-toggle", iconned("mr", mrsOn() ? "MR ON" : "MR OFF"), { h: 18 })
         .when(!mrsOn(), (el) => el.opacity(0.6))
         .tooltip(mrsOn() ? "Hide the merge requests strip" : "Show the merge requests strip")
         .on_click(() => setShared("maple.mrs", { on: !mrsOn() })))
-      .child(button("ci-toggle", pipelinesOn() ? "CI/CD ON" : "CI/CD OFF", { h: 18, w: 78 })
+      .child(button("ci-toggle", iconned("cicd", pipelinesOn() ? "CI/CD ON" : "CI/CD OFF"), { h: 18 })
         .when(!pipelinesOn(), (el) => el.opacity(0.6))
         .tooltip(pipelinesOn() ? "Hide the pipelines strip" : "Show the pipelines strip")
         .on_click(() => setShared("maple.pipelines", { on: !pipelinesOn() }))))
       .child(div().flex_none().w(1).h(16).bg("#7f93b8"))
       .child(h_flex().gap(4).items_center()
-        .child(button("bg-toggle", backgroundOn() ? "BG ON" : "BG OFF", { h: 18, w: 58 })
+        .child(button("bg-toggle", iconned("bg", backgroundOn() ? "BG ON" : "BG OFF"), { h: 18 })
           .when(!backgroundOn(), (el) => el.opacity(0.6))
           .tooltip(backgroundOn() ? "Hide the background picture" : "Show a background picture")
           .on_click(() => this.toggleBackground(tabId)))
-        .child(button("bg-shuffle", "SHUFFLE", { h: 18, w: 62, enabled: backgroundOn() })
+        .child(button("bg-shuffle", "SHUFFLE", { h: 18, enabled: backgroundOn() })
           .tooltip("Another background picture")
           .when(backgroundOn(), (el) => el.on_click(() => this.shuffle(tabId)))))
       .child(div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(this.hint(t)));

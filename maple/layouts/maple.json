@@ -177,6 +177,23 @@
                   }
                 }
               }
+            },
+            {
+              "id": "review",
+              "type": "block",
+              "content": {
+                "mod": "maple-review"
+              },
+              "size": {
+                "px": 300
+              },
+              "min": 34,
+              "background": "#aabbd8",
+              "border": {
+                "width": 1,
+                "color": "#ffffff"
+              },
+              "radius": 6
             }
           ],
           "padding": 8,
