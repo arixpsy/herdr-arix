@@ -27,6 +27,8 @@ const backgroundOn = () => shared("maple.background")?.on !== false;
 const pipelinesOn = () => shared("maple.pipelines")?.on !== false;
 // The MR ON/OFF button, the same for the merge requests strip (maple-mrs).
 const mrsOn = () => shared("maple.mrs")?.on !== false;
+// AWAKE: off unless switched on.
+const awakeOn = () => shared("maple.awake") === true;
 const currentImage = () => find(layout(), "main")?.content?.pane?.background?.image ?? null;
 
 // Put `image` behind the panes, or take the picture away with null.
@@ -63,6 +65,18 @@ export default class WorkspaceStatus extends View {
       cx.notify();
     });
     cx.spawn(async () => this.watchClipboard());
+    if (window()?.platform === "macos") cx.spawn(async () => this.syncAwake());
+  }
+
+  // AWAKE (macOS): caffeinate -s keeps the Mac running with the lid closed, on power only.
+  // The shared flag is the switch; this starts or stops caffeinate to match it, also on start,
+  // so the switch survives a restart. caffeinate -w ends with Herdr; its pid is in .maple-awake.pid.
+  async syncAwake() {
+    const sh = `f="$1"; p=$(cat "$f" 2>/dev/null)
+alive() { [ -n "$p" ] && ps -p "$p" -o comm= | grep -q caffeinate; }
+if [ "$2" = on ]; then alive || { nohup caffeinate -s -w $PPID >/dev/null 2>&1 & echo $! > "$f"; }
+else alive && kill "$p"; rm -f "$f"; fi`;
+    await exec("sh", ["-c", sh, "sh", `${appHome()}/.maple-awake.pid`, awakeOn() ? "on" : "off"]).catch(() => {});
   }
 
   // Keeps maple-shots' clipboard watcher running: it saves each copied image for the CLIPS tray.
@@ -161,7 +175,7 @@ export default class WorkspaceStatus extends View {
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
-      // CLIPS (the clipboard image tray), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
+      // CLIPS (the clipboard image tray), AWAKE (macOS), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
       .child(button("clips", "CLIPS", { h: 18, w: 54 })
         .tooltip("Images you copied: click one to paste it into the focused terminal")
         // Opens 10px above the status bar and 10px from the window's right edge (the bar's right end).
@@ -170,6 +184,10 @@ export default class WorkspaceStatus extends View {
           const at = this.bar ? { x: Math.max(8, this.bar.right - (w + 10) * z), y: this.bar.top - (h + 10) * z } : "pointer";
           openOverlay({ mod: "maple-shots", kind: "popup", at, width: w, height: h });
         }))
+      .when(window()?.platform === "macos", (el) => el.child(button("awake", awakeOn() ? "AWAKE ON" : "AWAKE OFF", { h: 18, w: 82 })
+        .when(!awakeOn(), (b) => b.opacity(0.6))
+        .tooltip(awakeOn() ? "Let the Mac sleep again" : "Keep the Mac working with the lid closed (on power only)")
+        .on_click((_e, cx) => { setShared("maple.awake", !awakeOn()); cx.spawn(async () => this.syncAwake()); })))
       .child(div().flex_none().w(1).h(16).bg("#7f93b8"))
       .child(h_flex().gap(4).items_center()
       .child(button("mr-toggle", mrsOn() ? "MR ON" : "MR OFF", { h: 18, w: 58 })
