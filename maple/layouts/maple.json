@@ -179,10 +179,10 @@
               }
             },
             {
-              "id": "review",
+              "id": "quests",
               "type": "block",
               "content": {
-                "mod": "maple-review"
+                "mod": "maple-quests"
               },
               "size": {
                 "px": 300

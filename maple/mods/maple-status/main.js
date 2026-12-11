@@ -27,13 +27,13 @@ const backgroundOn = () => shared("maple.background")?.on !== false;
 const pipelinesOn = () => shared("maple.pipelines")?.on !== false;
 // The MR ON/OFF button, the same for the merge requests strip (maple-mrs).
 const mrsOn = () => shared("maple.mrs")?.on !== false;
-// The REVIEW button: whether the review column (maple-review) shows. Off unless switched on.
-const reviewOn = () => shared("maple.review")?.on === true;
-// Items left on the focused session's review list (its maple.review label), for the button.
-function reviewLeft() {
+// The QUESTS button: whether the quest board column (maple-quests) shows. On unless switched off.
+const questsOn = () => shared("maple.quests")?.on !== false;
+// Items left on the focused terminal's NOW quest (its maple.quest label, kept by herdr-quest), for the button.
+function questsLeft() {
   const address = focused()?.terminal;
-  const raw = address && terminals().find((x) => x.address === address)?.labels?.["maple.review"];
-  try { return (JSON.parse(raw || "{}").items ?? []).filter((i) => !i.done).length; } catch { return 0; }
+  const raw = address && terminals().find((x) => x.address === address)?.labels?.["maple.quest"];
+  try { return JSON.parse(raw || "{}").left || 0; } catch { return 0; }
 }
 // AWAKE: off unless switched on.
 const awakeOn = () => shared("maple.awake") === true;
@@ -125,11 +125,11 @@ else alive && kill "$p"; rm -f "$f"; fi`;
     if (currentImage() !== image) setBackground(image);
   }
 
-  // The pipelines strip (maple-pipelines) shows while CI/CD is ON, the MR strip (maple-mrs) while MR is ON, the review
-  // column (maple-review) while REVIEW is on. It is toggled here because a hidden block isn't drawn and couldn't show itself again.
+  // The pipelines strip (maple-pipelines) shows while CI/CD is ON, the MR strip (maple-mrs) while MR is ON, the quest
+  // board (maple-quests) while QUESTS is on. It is toggled here because a hidden block isn't drawn and couldn't show itself again.
   syncPipelines() {
     if (checking()) return;
-    for (const [id, want] of [["pipelines", pipelinesOn()], ["mrs", mrsOn()], ["review", reviewOn()]]) {
+    for (const [id, want] of [["pipelines", pipelinesOn()], ["mrs", mrsOn()], ["quests", questsOn()]]) {
       const node = find(layout(), id);
       if (node && Boolean(node.hidden) === want) run(want ? "layout.show" : "layout.hide", { id });
     }
@@ -185,7 +185,7 @@ else alive && kill "$p"; rm -f "$f"; fi`;
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
-      // CLIPS (the clipboard image tray), REVIEW (the review column, with the focused session's items left), AWAKE (macOS), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
+      // CLIPS (the clipboard image tray), QUESTS (the quest board, with the items left on the focused terminal's NOW quest), AWAKE (macOS), a divider, MR and CI/CD ON/OFF for the two strips, a divider, then the background buttons.
       .child(button("clips", iconned("clips", "CLIPS"), { h: 18 })
         .tooltip("Images you copied: click one to paste it into the focused terminal")
         // Opens 10px above the status bar and 10px from the window's right edge (the bar's right end).
@@ -195,11 +195,11 @@ else alive && kill "$p"; rm -f "$f"; fi`;
           openOverlay({ mod: "maple-shots", kind: "popup", at, width: w, height: h });
         }))
       .child((() => {
-        const left = reviewLeft();
-        return button("review-toggle", iconned("review", left ? `REVIEW ${left}` : "REVIEW"), { h: 18 })
-          .when(!reviewOn() && !left, (b) => b.opacity(0.6))
-          .tooltip(`${reviewOn() ? "Hide" : "Show"} the review list${left ? ` (${left} left in this session)` : ""}`)
-          .on_click(() => setShared("maple.review", { on: !reviewOn() }));
+        const left = questsLeft();
+        return button("quests-toggle", iconned("review", left ? `QUESTS ${left}` : "QUESTS"), { h: 18 })
+          .when(!questsOn() && !left, (b) => b.opacity(0.6))
+          .tooltip(`${questsOn() ? "Hide" : "Show"} the quest board${left ? ` (${left} left on this terminal's quest)` : ""}`)
+          .on_click(() => setShared("maple.quests", { on: !questsOn() }));
       })())
       .when(window()?.platform === "macos", (el) => el.child(button("awake", iconned("awake", awakeOn() ? "AWAKE ON" : "AWAKE OFF"), { h: 18 })
         .when(!awakeOn(), (b) => b.opacity(0.6))

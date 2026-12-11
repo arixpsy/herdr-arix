@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""Keep a repo's quest board for Herdr's QUESTS column: the quest this terminal works on (NOW),
+the repo's backlog, and the checklist items of each quest.
+
+  Quests (the board never marks one done; its source does):
+    quests new <title> [--detail D]          start a session quest here and make it NOW
+    quests start <id>                        make a backlog quest NOW
+    quests stop                              this terminal works on nothing
+    quests put <id> <title> --source S [--url U] [--detail D] [--status open|done]
+                                             add or refresh an imported quest (Jira: run again to
+                                             mirror its status); S names the source, e.g. jira
+    quests backlog <title> [--detail D]      append a quest to the repo's BACKLOG.md
+    quests drop <id>                         take an imported or session quest off the board
+  Items of the NOW quest (--quest <id> for another):
+    quests add [--kind review|sub|note] [--area A] [--parent N] [--detail D] <text>...
+                                             each argument one item; "text :: detail" gives each
+                                             its own detail
+    quests done <n>...  /  undo <n>...  /  rm <n>...
+  Reading:
+    quests list [--json]
+
+Quests come from three places. BACKLOG.md at the repo root holds `- [ ] <title>` lines (indented
+lines under one are its detail; a leading key like ABC-12 is its id); ticking `[x]` there moves
+it to DONE. Imported quests (put) mirror a tracker such as Jira. Session quests (new) belong to
+the terminal that made them and go to DONE when it starts another or stops.
+
+The board is one JSON file per repo (worktrees share it) under <herdr-app>/quests/. Each
+terminal's NOW is its maple.quest label: {"now": id, "left": items left, "repo": root}.
+--terminal T and --cwd D act for another terminal or folder (the column uses them).
+"""
+import hashlib, json, os, re, subprocess, sys, tempfile
+
+sys.dont_write_bytecode = True
+# The Windows console's code page can't print every character an item may hold (→, ¥).
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+LABEL = "maple.quest"
+KINDS = ("review", "sub", "note")
+KEY = re.compile(r"^([A-Z][A-Z0-9]+-\d+)\b[:\s]*")
+TASK = re.compile(r"^[-*] \[([ xX])\] (.+)$")
+
+
+def die(msg):
+    sys.exit(f"quests: {msg}")
+
+
+def hc(*args):
+    return subprocess.run(["hc", *args], capture_output=True, text=True, encoding="utf-8")
+
+
+def repo_root(cwd):
+    """The main checkout's root, so a repo's worktrees share one board; the folder itself outside git."""
+    r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       cwd=cwd, capture_output=True, text=True)
+    if r.returncode != 0:
+        return os.path.abspath(cwd)
+    common = os.path.normpath(r.stdout.strip())
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else common
+
+
+def board_path(root):
+    home = os.environ.get("HERDR_APP_HOME") or os.path.join(os.path.expanduser("~"), ".config", "herdr-app")
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(root)) or "root"
+    return os.path.join(home, "quests", f"{name}-{hashlib.sha1(root.encode()).hexdigest()[:8]}.json")
+
+
+class Board:
+    def __init__(self, cwd):
+        self.root = repo_root(cwd)
+        self.path = board_path(self.root)
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        self.backlog_file = data.get("backlog", "BACKLOG.md")
+        self.seq = data.get("seq", 0)
+        self.quests = data.get("quests", {})  # id -> quest; file quests only keep their items here
+        self.merge_file()
+
+    def save(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        kept = {}
+        for qid, q in self.quests.items():
+            if q["source"] == "file":
+                if q["items"]:  # the title and status live in BACKLOG.md
+                    kept[qid] = {"source": "file", "seq": q["seq"], "items": q["items"]}
+            else:
+                kept[qid] = {k: v for k, v in q.items() if k not in ("missing",)}
+        data = {"repo": self.root, "backlog": self.backlog_file, "seq": self.seq, "quests": kept}
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, self.path)
+
+    def next_seq(self):
+        self.seq += 1
+        return self.seq
+
+    # BACKLOG.md: top-level `- [ ] title` lines, indented lines under one its detail.
+    def file_quests(self):
+        try:
+            with open(os.path.join(self.root, self.backlog_file), encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return []
+        out, under = [], False  # under: the lines so far belong to the last quest
+        for line in lines:
+            m = TASK.match(line)
+            if m:
+                title = m.group(2).strip()
+                k = KEY.match(title)
+                qid = k.group(1) if k else "md:" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40] or "untitled")
+                out.append({"id": qid, "title": title[k.end():] if k else title, "done": m.group(1) != " ", "detail": []})
+                under = True
+            elif under and line.startswith((" ", "\t")) and line.strip():
+                out[-1]["detail"].append(line.strip().removeprefix("- ").removeprefix("* "))
+            elif line.strip():
+                under = False
+        return out
+
+    def merge_file(self):
+        seen = set()
+        for i, fq in enumerate(self.file_quests()):
+            if fq["id"] in seen:
+                continue
+            seen.add(fq["id"])
+            q = self.quests.get(fq["id"])
+            if q is None or q.get("source") != "file":
+                q = self.quests[fq["id"]] = {"source": "file", "items": (q or {}).get("items", []), "seq": 0}
+            q.update(title=fq["title"], detail=" ".join(fq["detail"]), status="done" if fq["done"] else "open",
+                     url="", order=i)
+        for qid, q in self.quests.items():
+            if q["source"] == "file" and qid not in seen:  # gone from the file: treat it as finished
+                q.update(title=q.get("title") or qid, detail=q.get("detail", ""), status="done", url="", order=10**6, missing=True)
+
+    def quest(self, qid):
+        q = self.quests.get(qid)
+        if q is None:
+            die(f"no quest {qid!r} on this repo's board (quests list shows them)")
+        return q
+
+    def append_backlog(self, title, detail):
+        path = os.path.join(self.root, self.backlog_file)
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            text = "# Backlog\n\n"
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += f"- [ ] {title}\n" + (f"  {detail}\n" if detail else "")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+class Terminal:
+    """A terminal's NOW: its maple.quest label."""
+
+    def __init__(self, address):
+        self.address = address
+        self.labels = {}
+        if address:
+            r = hc("get", address, "--json")
+            if r.returncode != 0:
+                die(f"can't read terminal {address}: {r.stderr.strip()}")
+            self.labels = json.loads(r.stdout).get("labels") or {}
+        try:
+            self.state = json.loads(self.labels.get(LABEL) or "{}")
+        except ValueError:
+            self.state = {}
+
+    @property
+    def now(self):
+        return self.state.get("now")
+
+    def write(self, board, now):
+        if not self.address:
+            return
+        q = board.quests.get(now) if now else None
+        left = sum(not i["done"] and i["kind"] != "note" for i in q["items"]) if q else 0
+        value = json.dumps({"now": now, "left": left, "repo": board.root}, ensure_ascii=False) if now else ""
+        r = hc("label", self.address, f"{LABEL}={value}")
+        if r.returncode != 0:
+            die(f"can't label {self.address}: {r.stderr.strip()}")
+
+
+def migrate(board, term):
+    """A terminal still holding a list from herdr-review gets it back as a session quest."""
+    raw = term.labels.get("maple.review")
+    if not raw or term.now:
+        return
+    try:
+        old = json.loads(raw)
+    except ValueError:
+        old = {}
+    items = [{"n": i["n"], "kind": "review", "parent": None, "area": i.get("area", ""), "text": i["text"],
+              "detail": "", "done": bool(i.get("done"))} for i in old.get("items", []) if "n" in i and "text" in i]
+    if items:
+        qid = f"s{board.next_seq()}"
+        board.quests[qid] = {"source": "session", "title": old.get("title") or "Review", "detail": "", "url": "",
+                             "status": "open", "seq": board.seq, "owner": term.address, "items": items}
+        board.save()
+        term.write(board, qid)
+        term.state = {"now": qid}
+    hc("label", term.address, "maple.review=")
+
+
+def retire(board, qid, term):
+    """A session quest is finished once its terminal moves on."""
+    q = board.quests.get(qid) if qid else None
+    if q and q["source"] == "session" and q.get("owner") == term.address:
+        q["status"] = "done"
+
+
+def flag(rest, name, default=None):
+    if name in rest:
+        k = rest.index(name)
+        if k + 1 >= len(rest):
+            die(f"{name} needs a value")
+        value = rest[k + 1]
+        del rest[k:k + 2]
+        return value
+    return default
+
+
+def numbers(args, items):
+    known = {i["n"] for i in items}
+    try:
+        ns = {int(a.lstrip("#")) for a in args}
+    except ValueError:
+        die("give item numbers, e.g. quests done 2 5")
+    missing = sorted(ns - known)
+    if missing:
+        die(f"no item {', '.join(map(str, missing))}")
+    return ns
+
+
+def ordered(items):
+    """Items as shown: each kind together, then by area, children right after their parent."""
+    kids = {}
+    for i in items:
+        kids.setdefault(i.get("parent"), []).append(i)
+    out = []
+
+    def walk(i, depth):
+        out.append({**i, "depth": depth})
+        for c in kids.get(i["n"], []):
+            walk(c, depth + 1)
+
+    for kind in KINDS:
+        for i in kids.get(None, []):
+            if i["kind"] == kind:
+                walk(i, 0)
+    return out
+
+
+def summary(qid, q, full=False):
+    s = {"id": qid, "title": q.get("title", qid), "detail": q.get("detail", ""), "source": q["source"],
+         "url": q.get("url", ""), "status": q.get("status", "open"),
+         "left": sum(not i["done"] and i["kind"] != "note" for i in q["items"]),
+         "total": sum(i["kind"] != "note" for i in q["items"])}
+    if full:
+        s["items"] = ordered(q["items"])
+    return s
+
+
+def view(board, term):
+    def rank(item):
+        qid, q = item
+        return (q["source"] != "file", q.get("order", 0), q.get("seq", 0))
+
+    now = term.now if term.now in board.quests else None
+    rest = sorted(((k, q) for k, q in board.quests.items() if k != now), key=rank)
+    # Another terminal's session quest isn't this one's backlog.
+    mine = lambda q: q["source"] != "session" or q.get("owner") == term.address
+    return {
+        "repo": board.root,
+        "backlogFile": os.path.join(board.root, board.backlog_file),
+        "now": summary(now, board.quests[now], full=True) if now else None,
+        "backlog": [summary(k, q) for k, q in rest if q.get("status") != "done" and mine(q)],
+        "done": [summary(k, q) for k, q in reversed(rest) if q.get("status") == "done" and mine(q)][:20],
+    }
+
+
+def show(v):
+    q = v["now"]
+    if q:
+        state = "  (finished at its source)" if q["status"] == "done" else ""
+        print(f"NOW {q['id']}: {q['title']}  [{q['source']}]  {q['total'] - q['left']}/{q['total']} done{state}")
+        for i in q["items"]:
+            box = "-" if i["kind"] == "note" else ("x" if i["done"] else " ")
+            tag = f" ({i['area']})" if i.get("area") else ""
+            print(f"  {'  ' * i['depth']}{box} {i['n']}. [{i['kind']}]{tag} {i['text']}")
+    else:
+        print("NOW: nothing (quests new <title>, or quests start <id>)")
+    for q in v["backlog"]:
+        print(f"backlog  {q['id']}: {q['title']}  [{q['source']}]")
+    for q in v["done"][:5]:
+        print(f"done     {q['id']}: {q['title']}  [{q['source']}]")
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    address = flag(args, "--terminal", os.environ.get("HC_TERMINAL_ID"))
+    cwd = flag(args, "--cwd", os.getcwd())
+    cmd, rest = args[0], args[1:]
+    board = Board(cwd)
+    term = Terminal(address)
+    if term.address:
+        migrate(board, term)
+
+    if cmd == "list":
+        v = view(board, term)
+        print(json.dumps(v, ensure_ascii=False)) if rest[:1] == ["--json"] else show(v)
+        return
+
+    needs_terminal = cmd in ("new", "start", "stop", "clear") or (cmd in ("add", "done", "undo", "rm") and "--quest" not in rest)
+    if needs_terminal and not term.address:
+        die("HC_TERMINAL_ID is not set; run this inside a Herdr terminal (or give --terminal)")
+    now = term.now
+
+    if cmd == "new":
+        detail = flag(rest, "--detail", "")
+        title = " ".join(rest).strip() or "Session"
+        retire(board, now, term)
+        now = f"s{board.next_seq()}"
+        board.quests[now] = {"source": "session", "title": title, "detail": detail, "url": "", "status": "open",
+                             "seq": board.seq, "owner": term.address, "items": []}
+    elif cmd == "start":
+        if len(rest) != 1:
+            die("start takes one quest id")
+        board.quest(rest[0])
+        if rest[0] != now:
+            retire(board, now, term)
+        now = rest[0]
+    elif cmd in ("stop", "clear"):  # clear: herdr-review's name for it
+        retire(board, now, term)
+        now = None
+    elif cmd == "put":
+        source = flag(rest, "--source")
+        url, detail, status = flag(rest, "--url", None), flag(rest, "--detail", None), flag(rest, "--status", "open")
+        if not source or source in ("file", "session"):
+            die("put needs --source naming the tracker, e.g. --source jira")
+        if status not in ("open", "done"):
+            die("--status is open or done")
+        if len(rest) < 2:
+            die("put needs an id and a title")
+        qid, title = rest[0], " ".join(rest[1:])
+        q = board.quests.get(qid)
+        if q and q["source"] in ("file", "session"):
+            die(f"{qid} already comes from {q['source']}")
+        q = board.quests.setdefault(qid, {"items": [], "seq": board.next_seq(), "detail": "", "url": ""})
+        q.update(source=source, title=title, status=status)
+        if url is not None:
+            q["url"] = url
+        if detail is not None:
+            q["detail"] = detail
+    elif cmd == "backlog":
+        detail = flag(rest, "--detail", "")
+        title = " ".join(rest).strip()
+        if not title:
+            die("backlog needs a title")
+        board.append_backlog(title, detail)
+        board.merge_file()
+    elif cmd == "drop":
+        for qid in rest:
+            q = board.quest(qid)
+            if q["source"] == "file":
+                die(f"{qid} lives in {board.backlog_file}: edit the file instead")
+            del board.quests[qid]
+            if qid == now:
+                now = None
+    elif cmd in ("add", "done", "undo", "rm"):
+        qid = flag(rest, "--quest", now)
+        if not qid:
+            die("this terminal has no NOW quest: quests new <title>, or quests start <id>")
+        items = board.quest(qid)["items"]
+        if cmd == "add":
+            kind = flag(rest, "--kind", "review")
+            area = flag(rest, "--area", "")
+            parent = flag(rest, "--parent", None)
+            detail = flag(rest, "--detail", "")
+            if kind not in KINDS:
+                die(f"--kind is one of {', '.join(KINDS)}")
+            if parent is not None:
+                parent = next(iter(numbers([parent], items)))
+                up = next(i for i in items if i["n"] == parent)
+                kind, area = up["kind"], up.get("area", "")
+            texts = [t.strip() for t in rest if t.strip()]
+            if not texts:
+                die("add needs at least one item")
+            if detail and len(texts) > 1:
+                die('--detail is for one item; give several as "text :: detail"')
+            n = max((i["n"] for i in items), default=0)
+            for t in texts:
+                text, _, own = t.partition(" :: ")
+                n += 1
+                items.append({"n": n, "kind": kind, "parent": parent, "area": area, "text": text.strip(),
+                              "detail": (own or detail).strip(), "done": False})
+        elif cmd in ("done", "undo"):
+            ns = numbers(rest, items)
+            for i in items:
+                if i["n"] in ns:
+                    i["done"] = cmd == "done"
+        else:
+            gone = numbers(rest, items)
+            while True:  # an item's children go with it
+                more = {i["n"] for i in items if i.get("parent") in gone} - gone
+                if not more:
+                    break
+                gone |= more
+            items[:] = [i for i in items if i["n"] not in gone]
+    else:
+        die(f"unknown command {cmd!r}\n{__doc__}")
+
+    board.save()
+    if term.address:
+        term.write(board, now)
+        term.state = {"now": now}
+    show(view(board, term))
+
+
+if __name__ == "__main__":
+    main()
