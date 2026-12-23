@@ -3,7 +3,7 @@
 Herdr layouts. Each folder is one layout with its own `layouts/`, `mods/` and `RECIPE.md`, so you can install either without the other.
 
 - [arix](arix/): Herdr's main layout with a YouTube player in the left sidebar.
-- [maple](maple/): a MapleStory pre-Big Bang (version 83) skin with animated pet tiles for agents, the YouTube player styled as the game's status bar, and two strips above the status bar: merge requests as quest notice cards, and GitLab pipelines as EXP gauges with their stages and jobs.
+- [maple](maple/): a MapleStory pre-Big Bang (version 83) skin with animated pet tiles for agents, the YouTube player styled as the game's status bar, two strips above the status bar (merge requests as quest notice cards, GitLab pipelines as EXP gauges with their stages and jobs), a per-repo QUESTS board right of the panes, and a CLIPS tray of copied images.
 
 ## Maple
 
@@ -28,6 +28,8 @@ for m in "$h"/mods/maple-*; do herdr-app check "$m"; done
 herdr-app do layout.switch --name maple
 herdr-app do app.theme --name maple   # loads the new fonts
 ```
+
+For maple's strips and quest board, also link the `herdr-track`, `herdr-track-mr` and `herdr-quest` helpers onto your PATH as maple's `RECIPE.md` describes under Watch out.
 
 Each folder's `RECIPE.md` lists what the layout needs (programs such as `yt-dlp` and `mpv`) and what to check after installing. Windows steps for arix are in [arix/README.md](arix/README.md).
 

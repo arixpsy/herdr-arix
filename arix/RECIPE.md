@@ -6,13 +6,13 @@ Herdr's main layout with square corners, wide caps section labels and a YouTube 
 
 ## What you see
 
-The window follows Herdr's `main` layout. It sets no theme, so it follows yours (the author uses `paper` in light mode). The terminals have 14px by 12px padding and fill the full width: the right-hand files and changes panel is removed.
+The window follows Herdr's `main` layout. It sets `paper` in light mode and `atom-one-dark` in dark mode. The terminals have 14px by 12px padding and fill the full width: the right-hand files and changes panel is removed.
 
 The left sidebar, top to bottom:
 
-1. **Brand bar**, 46px: "HERDR" in Michroma 14px with a bottom border.
+1. **Brand bar**, 46px, with a bottom border: Herdr's 20px logo (`frame/welcome/herdr.png`), "HERDR" in Michroma 14px, then a search button that opens the picker and the sidebar toggle. On macOS it leaves 76px on the left for the window buttons.
 2. **Spaces**: a "SPACES" header in Michroma 9.5px over a 1px rule. Rows are square. The selected row is `selected` with a 2px `accent` bar on its left edge, inset 5px top and bottom. Space badges have 1px corners.
-3. **Agents**: an "AGENTS" header in Michroma 9.5px. Group labels (WORKING, BLOCKED, DONE, IDLE) are uppercase Michroma, each with its count in a small `input`-bordered box in JetBrains Mono 10px. The focused agent's row gets the same accent bar. Times are JetBrains Mono 10.5px.
+3. **Agents**: an "AGENTS" header in Michroma 9.5px. Group labels (NEEDS YOU, DONE, WORKING, IDLE) are uppercase Michroma, each with its count in a small `input`-bordered box in JetBrains Mono 10px. The focused agent's row gets the same accent bar. Times are JetBrains Mono 10.5px.
 4. **Screen** (`yt-screen`), always 16:9 of the sidebar's width (190px tall in a 338px sidebar). It shows one of two things:
    - **Search** (`yt-search`) while no video plays in the sidebar. A 34px top bar holds a `⌕` icon, an input with the placeholder "Search YouTube or paste a URL" (the icon turns `accent` while focused), and a mode chip in Michroma 8px that reads SIDEBAR, WINDOW or AUDIO. Below it are 46px result rows: a 60x34 thumbnail, the title at 12px, and "channel · duration" (or LIVE) in JetBrains Mono 10px `dim`. When empty it shows "Type a search and press Enter". While searching it shows a spinner and "SEARCHING".
    - **Video** (`yt-video`) while a video plays in sidebar mode: a terminal showing mpv's picture, inset by the layout's 14 by 12px terminal padding. Frames are 640x360, so mpv letterboxes a vertical or 4:3 video. Until the first frame arrives it shows "Loading video…" in the terminal font.
@@ -37,7 +37,7 @@ The left sidebar, top to bottom:
 
 ## Built from
 
-- **Layout.** `layouts/arix.json` is a clone of `main` 0.1.12 with `"titlebar": "none"`. The `sidebar` column holds `brand` (`ayre-workspace-chrome`), `sidebar-lists` and `sidebar-footer` (`ayre-workspace-chrome`). `sidebar-lists` holds `spaces` (`ayre-spaces`) and `agents` (`ayre-agents`), weight 1 each and min 90, then the `yt-screen` stack (`{"px":151}`, resized at run time, no header) with the child `yt-search`, then `yt-controls` (`{"px":82}`). The `work` column holds the shipped `tabs`, the tab block `main` (pane frames with radius 0) and `workspace-status`.
+- **Layout.** `layouts/arix.json` is a clone of `main` 0.1.12 with `"titlebar": "none"`. The `sidebar` column (318px, min 44, max 480, not resizable) holds `brand` (`ayre-workspace-chrome`), `sidebar-lists` and `sidebar-footer` (`ayre-workspace-chrome`, 69px). `sidebar-lists` holds `spaces` (`ayre-spaces`) and `agents` (`ayre-agents`), weight 1 each and min 90, then the `yt-screen` stack (`{"px":151}`, resized at run time, no header) with the child `yt-search`, then `yt-controls` (`{"px":82}`). The `work` column holds the shipped `tabs` (42px), a `work-body` row (padding 8, gap 8) with the tab block `main` (pane frames with radius 0, the shipped `pane` header at 30px, border `border`, focus `accent`), and `workspace-status` (28px).
 - **`ayre-spaces`, `ayre-agents`, `ayre-workspace-chrome`** are `mod.clone`s of Herdr's `spaces`, `agents` and `workspace-chrome` 0.1.17, restyled as described above. Their own backgrounds are removed so the layout's shows through.
 - **`fonts/Michroma-Regular.ttf`** is Michroma from Google Fonts (OFL), for the wide caps labels.
 - **`yt-search`** (`"place": "none"`) runs `python3 -B mods/yt-controls/search.py <query>` and `play.py <url> <mode>` through `exec` (`python` on Windows, chosen with `window().platform`). A 1s timer watches `shared("yt.playing")` and `~/.cache/ytplayer/error.txt`.
