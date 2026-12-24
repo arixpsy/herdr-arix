@@ -2,7 +2,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout } from "herdr";
 import { M, PIXEL, TEXT, titleBar, gradient, tag, button, scrollState, scrollArea, panelTheme } from "./maple.js";
 // The spaces list's avatar colors, so a pet's corner tag matches its space.
 const SPACE_MARK = { ansi6: "#3d9bb0", ansi3: "#e08a2e", ansi4: "#4a7fd6", ansi5: "#cc5588", ansi2: "#99aa33", ansi1: "#c84444" };
@@ -45,13 +45,13 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
+// To the rail (wide enough for the pets, and for the traffic lights on macOS), or back to the width it had.
 function toggleSidebar() {
   const width = find(layout(), "sidebar")?.size?.px;
   if (!narrow()) setShared("sidebar.width", width);
   // Mods edited before the rail went by width still read the flag.
   setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : 76 });
 }
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
