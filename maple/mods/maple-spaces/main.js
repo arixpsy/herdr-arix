@@ -578,11 +578,11 @@ export default class Spaces extends View {
     const add = button("space-new", "+", collapsed ? { w: 48, h: 20 } : { w: 22, h: 16 }).on_click(() => run("space.new"));
     return v_flex().size_full().min_h(0).text_size(13).text_color(M.ink)
       .child(collapsed ? h_flex().h(28).justify_center().items_center().child(add) : titleBar("SPACES", add))
-      .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(2).py(2)
+      .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(collapsed ? 0 : 2).py(2)
         .child(scrollArea("space-list", this.list, list.length, v_flex()
           // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
           .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
           .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-          .children(list))));
+          .children(list), { bar: !collapsed })));
   }
 }

@@ -508,14 +508,14 @@ export default class Agents extends View {
             .on_click(() => setShared("maple.pets.paused", !paused()))
             .tooltip(paused() ? "Play pet animations" : "Pause pet animations (saves CPU)"))),
       )
-      .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(2).py(2)
+      .child(v_flex().flex_1().min_h(0).mx(4).mb(4).bg(M.panel).border_1().border_color(M.white).rounded(2).pl(collapsed ? 0 : 4).pr(collapsed ? 0 : 2).py(2)
         .child(list.length === 0 && !collapsed
           ? v_flex().size_full().items_center().justify_center().gap(6).px(14)
               .child(image(`mods/maple-agents/sprites/pink-bean/idle${still()}`).size(48).opacity(0.85))
               .child(div().font_family(PIXEL).text_size(10).text_color(M.frameEdge).child("NO AGENTS YET"))
               .child(div().font_family(TEXT).text_size(11).text_color(M.inkDim).text_center().line_height(16)
                 .child("Agents appear here once they report a status. Agents inside tmux may not."))
-          : scrollArea("ag-list", this.list, rows.length, v_flex().pb(2).children(rows))))
+          : scrollArea("ag-list", this.list, rows.length, v_flex().pb(2).children(rows), { bar: !collapsed })))
       .when(collapsed, (el) =>
         el.child(
           h_flex()

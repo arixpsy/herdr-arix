@@ -111,9 +111,12 @@ export function scrollState() {
   return { handle: ScrollHandle.new() };
 }
 
-/** `area` (a v_flex holding `count` direct children) made to scroll. `id` must be unique in the mod. */
-export function scrollArea(id, st, count, area) {
+/** `area` (a v_flex holding `count` direct children) made to scroll. `id` must be unique in the mod.
+ * `bar: false` scrolls by wheel alone: the narrow rail has no width to spare for a bar. */
+export function scrollArea(id, st, count, area, { bar = true } = {}) {
   const h = st.handle;
+  if (!bar) return v_flex().flex_1().min_h(0)
+    .child(area.id(id).flex_1().min_w(0).min_h(0).overflow_y_scroll().track_scroll(h));
   // The bar draws over the area's right edge: while there is something to scroll,
   // rows keep 16px clear of it and the area stops 3px short of the panel edge.
   const scrolls = count > 1 && h.content_size().height > h.viewport_size().height + 1;
